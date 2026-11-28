@@ -6,7 +6,7 @@ A Claude Code `Notification` hook that shows a native desktop notification whene
 |---|---|---|
 | Windows | WinRT toast via PowerShell | nothing extra |
 | WSL | Windows toast via `powershell.exe` | nothing extra |
-| macOS | `osascript` "display notification" | nothing extra |
+| macOS | `terminal-notifier` if installed, else `osascript` "display notification" | nothing extra (`brew install terminal-notifier` for click-to-focus) |
 | Linux | `notify-send` | `libnotify-bin` (or your distro's equivalent) |
 
 If no backend is available, the hook does nothing. It always exits 0, so it never blocks Claude Code.
@@ -49,7 +49,11 @@ Key bindings `install.py` adds to `%APPDATA%\Zed\keymap.json` (backup in `keymap
 
 Paste and confirm are scoped so that if the switcher or rename box fails to open they match nothing: no text and no Enter reach the terminal, where Enter could accept a permission prompt. Before each key it checks Zed is still the foreground window, and clipboard text is restored. Log: `~/.claude/hooks/notify-hook/focus.log`.
 
-macOS and Linux: notification text is enriched the same way; click-to-focus is Windows-only.
+## Click to focus the terminal app (macOS)
+
+With `terminal-notifier` installed (`brew install terminal-notifier`), clicking the notification brings forward the app Claude Code runs in (macOS sets `__CFBundleIdentifier`, e.g. `dev.zed.Zed`), and a newer notification for the same session replaces the older one. Set `NOTIFY_HOOK_ACTIVATE=<bundle id>` to focus a different app. It focuses the app, not a specific window or tab. If `terminal-notifier` fails (for example, notifications not allowed for it), the hook falls back to `osascript`, whose notifications open nothing useful on click.
+
+Linux: notification text is enriched the same way; click-to-focus is Windows and macOS only.
 
 ## Install
 
@@ -79,6 +83,6 @@ python -m unittest discover -s tests
 ## Troubleshooting
 
 - **Windows:** no toast? Turn off Focus Assist / Do Not Disturb and allow notifications for "Windows PowerShell" under Settings → System → Notifications.
-- **macOS:** the first notification may ask to allow notifications for Script Editor / osascript.
+- **macOS:** allow notifications for terminal-notifier (or, without it, Script Editor: `osascript` notifications are dropped silently until Script Editor is allowed; run `display notification "hi"` once in Script Editor to get the prompt).
 - **Linux:** install `notify-send` and make sure a notification daemon is running.
 - Still nothing? Open `/hooks` in Claude Code once (it reloads settings) or restart it.
