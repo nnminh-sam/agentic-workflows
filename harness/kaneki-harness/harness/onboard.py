@@ -20,10 +20,11 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from . import __version__
 from . import hosts as H
 from .errors import HarnessError
 
-GENERATOR = "kaneki-onboarding@0.1.0"
+GENERATOR = f"kaneki-onboarding@{__version__}"
 SKIP_DIRS = {"node_modules", "vendor", ".git", ".sdlc", "dist", "build", ".venv", "venv", "__pycache__", ".dart_tool"}
 DEFAULT_SURFACE_ADAPTER = {"web": "web-playwright", "api": "api-http", "db": "db-sql", "cli": "cli", "batch": "cli",
                            "mobile": "mobile-flutter", "device": "device-manual"}

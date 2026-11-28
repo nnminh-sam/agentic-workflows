@@ -19,18 +19,23 @@ sdlc.profile.json ──► tracker adapter      (where tickets come from, how t
 
 ```
 prepare
- ├─ bug:     investigate → fix-plan ─────────────────────────────┐   (user approves the plan)
- └─ feature: requirement-analysis → impact-analysis → feature-plan ┘
-coding ⇄ code-review                    (needs-changes loops; cap → G4)
-        technical-review (routine) ─PASS─► semantic-review (deep)
+ ├─ bug:     investigate → fix-plan ─────────────────────────────┐   (deep plan reviewer; user approves the plan)
+ └─ feature: requirement-analysis → impact-analysis → feature-plan ┘   (standard lane: feature-plan only)
+testcase ⇄ testcase-review              (from the plan, not the code; deep judge; needs-changes loops, cap → G4)
+coding ⇄ code-review                    (coding requires reviewed-testcases; cap → G4)
+        technical-review (routine) ∥ semantic-review (deep), judged by the controller
   [@slot after-code-review: family nodes, e.g. IF registration]
-testcase ⇄ testcase-review              (from the plan, not the code)
-execute-and-evidence                    (one surface adapter per surface)
+execute-and-evidence                    (runs the repo tests and step files; judge A deep + judge B routine)
   [@slot after-evidence: family nodes]
 final-review → delivery-drafts → deliverable-ready      (receipts; user approves drafts)
 ── handback (PR review arrives) ──
 read-review → triage-review ─(reopen X)→ X … deliverable-ready → respond-review
+reflect                                 (learning layer; closes every trace, ship never waits on it)
 ```
+
+Test cases come before code: `coding` requires the token `reviewed-testcases`, which only `testcase-review`
+produces. Coding then writes each `repo-test` case as a repository test, so the evidence node only runs tests and
+never writes scripts, and `sdlc mutate` can prove a critical test fails when the product line behind it breaks.
 
 The after-PR layer adds no fix/rerun nodes: `triage-review` reopens the earliest invalidated node and the
 driver's token walk stales only the nodes that consume its output. Their trace order makes them the next
@@ -40,12 +45,13 @@ pending nodes, so the normal graph reruns that part, then `respond-review` runs.
 
 Units name a tier, never a model. The profile maps `models.light|routine|deep` to models (`light` is optional and
 falls back to `routine`). The default graph puts coding, intake and drafts on `light`; analysis, test cases, the
-technical review, evidence and the final rule pass on `routine`; diagnosis, bug plans, requirement review, the
-semantic review and triage on `deep`.
+technical review, evidence and the final rule pass on `routine`; diagnosis, both plans and their reviewers, the
+requirement review, the test-case judge, the semantic review, evidence judge A and triage on `deep`.
 
+- **Parallel units.** `code-review` runs its technical and semantic units side by side
+  (`parallel-units-controller-judged`); either FAIL reopens coding, and a fix round reviews only the fix.
 - **Staged units.** A unit with `after: <unit>` runs only once that unit recorded PASS at the current generation:
-  `packet` and `record` refuse it otherwise. `code-review` uses it so a technically broken round loops back to
-  coding without spending the deep tier.
+  `packet` and `record` refuse it otherwise. The default graph no longer uses it; families may.
 - **Escalation.** A unit with `escalate: {tier, afterFails, reviewNode}` runs on the stronger tier once the review
   node has failed `afterFails` generations (any FAIL / NEEDS CHANGES record). `coding` moves from `light` to
   `routine` after two failed code-review rounds; `plan`, `packet` and `record` all use the effective tier.
@@ -58,9 +64,11 @@ semantic review and triage on `deep`.
 
 `graph.lanes` names alternative traces. A lane with `order` replaces the main order (no extension slots);
 `inline` names nodes the controller does itself in that lane (the driver drops their units and reviewer);
-`inPlace` binds every repository to its own checkout instead of a worktree. `lite` uses three lite-only nodes
-(`scope`, `change`, `check`) plus the shared delivery and after-PR nodes, so receipts, drafts, the user
-approval and `kaneki-ship` work unchanged. The context records the lane; a ticket without one is `full`.
+`skip` drops nodes from the main order; `inPlace` binds every repository to its own checkout instead of a
+worktree. `standard` (the controller's default) skips `requirement-analysis` and `impact-analysis` and inlines the
+drafts and the review read. `lite` uses three lite-only nodes (`scope`, `change`, `check`) plus the shared delivery
+and after-PR nodes, so receipts, drafts, the user approval and `kaneki-ship` work unchanged. The context records the
+lane; a ticket without one is `full` (also the driver's `init` default).
 
 ## Driver (`harness/`, stdlib Python)
 
@@ -82,6 +90,15 @@ approval and `kaneki-ship` work unchanged. The context records the lane; a ticke
 | `web` | local read-only live board (127.0.0.1), artifact preview, open-in-editor |
 | `zed-setup` | adds kaneki tasks to `<workspace>/.zed/tasks.json` |
 | `digest` | sha256 of a file |
+| `check` | a node's gate content checks as a read-only dry run, before a unit hands back |
+| `env` / `baseline` | the harness-owned evidence environment and the pre-change baseline |
+| `evidence` / `judge-facts` / `mutate` | runs testcases.json, writes the facts the judges cannot overrule, mutation proof (`--sweep` for a tool) |
+| `report` | read-only tester notebook from the ticket's data |
+| `ask` / `questions` / `answer` | the ticket's one batch of questions for the user |
+| `cost` / `budget` | measured usage from the agents' logs; caps (G8) |
+| `run` / `tick` / `recover` / `schedule` | unattended runs |
+
+The full command list, grouped, is in the guide (`docs/guide/usage.html`).
 
 State: `<ticketRoot>/<ticket>/state.json` (current view) and `decisions.jsonl` (append-only log).
 
@@ -111,10 +128,8 @@ by digest.
   a family with an extension file (`contracts/extension.schema.json`). Use `feeds` so core nodes wait for it.
 - **New core node:** only if every project needs it. Otherwise it is a family.
 
-## Open decisions for v0.2
+## Open decisions
 
-1. JSON Schema validation with `jsonschema` (today: a light built-in check that mirrors the schemas).
-2. A `sdlc-ship` skill wrapping the delivery adapter's `ship` steps behind a signed user approval.
-3. Citation checker for receipt nodes (port of `verify-subject`).
-4. Resume-vs-fresh agent policy for second rounds (token savings measured in wms-flow).
-5. Finished-ticket trace (audit existing code, no change).
+1. Resume-vs-fresh agent policy for second rounds (token savings measured in wms-flow).
+2. Finished-ticket trace (audit existing code, no change).
+3. A pilot ticket for the redesigned flow against the targets in `docs/plans/HANDOFF-harness-fixes.md`.

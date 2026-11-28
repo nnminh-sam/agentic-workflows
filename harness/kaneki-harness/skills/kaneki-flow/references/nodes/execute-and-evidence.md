@@ -33,7 +33,8 @@ stranger could audit. You run what exists; you never author tests or scripts her
 You never wrote or ran these tests: you decide whether they prove the ticket (J1). Start from the driver's facts:
 `sdlc judge-facts --ticket <id>` writes `evidence/judge-facts.json` (per check: status, observed value, source,
 mutation result, and the EVD rules it breaks). You cannot overrule them: a driver FAIL is FAIL; a check with any
-rule listed cannot be PASS (J2).
+rule listed cannot be PASS (J2). When the facts carry `mutationSweep` (the profile's mutation tool), weigh its
+survivors: one on a line a critical check depends on lowers your confidence in that check's PASS.
 
 Write `evidence-judgement.json` (judge A) or `evidence-judgement-2.json` (judge B), `contracts/judgement.schema.json`:
 per check `verdict` PASS | FAIL | ESCALATE, `confidence` High | Medium | Low, `reason`, and for PASS / FAIL a

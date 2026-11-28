@@ -261,6 +261,25 @@ def is_wsl() -> bool:
         return False
 
 
+def mac_which(name: str) -> Optional[str]:
+    """shutil.which, plus Homebrew's folders: hooks may run with a PATH that lacks them."""
+    found = shutil.which(name)
+    if found:
+        return found
+    for folder in ("/opt/homebrew/bin", "/usr/local/bin"):
+        p = Path(folder) / name
+        if os.access(p, os.X_OK):
+            return str(p)
+    return None
+
+
+def mac_activate_id(env: Optional[dict] = None) -> str:
+    """Bundle id of the app to focus on click: NOTIFY_HOOK_ACTIVATE, else the app that started this
+    terminal (macOS sets __CFBundleIdentifier, e.g. dev.zed.Zed, com.apple.Terminal)."""
+    env = os.environ if env is None else env
+    return env.get("NOTIFY_HOOK_ACTIVATE") or env.get("__CFBundleIdentifier") or ""
+
+
 def _powershell_argv(exe: str) -> list[str]:
     encoded = base64.b64encode(_WIN_TOAST_PS.encode("utf-16-le")).decode("ascii")
     return [exe, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", encoded]
@@ -273,8 +292,14 @@ def build_command(
     which: Callable[[str], Optional[str]] = shutil.which,
     wsl: bool = False,
     launch: str = "",
+    activate: str = "",
+    group: str = "",
+    use_terminal_notifier: bool = True,
 ) -> Optional[tuple[list[str], dict[str, str]]]:
-    """Return (argv, extra_env) for this OS, or None when no backend is available."""
+    """Return (argv, extra_env) for this OS, or None when no backend is available.
+
+    macOS prefers terminal-notifier (click focuses `activate`), else osascript (click opens nothing useful).
+    """
     if system == "Windows":
         exe = which("powershell") or which("pwsh")
         if not exe:
@@ -284,6 +309,19 @@ def build_command(
             env["CC_NOTIFY_LAUNCH"] = launch
         return _powershell_argv(exe), env
     if system == "Darwin":
+        tn = which("terminal-notifier") if use_terminal_notifier else None
+        if tn:
+            # Clicking brings `activate` (the app Claude Code runs in) forward; `group` makes a newer
+            # notification for the same session replace the older one.
+            text, _, subtitle = message.partition("\n")
+            argv = [tn, "-title", title, "-message", text, "-sound", "Glass"]
+            if subtitle:
+                argv += ["-subtitle", subtitle]
+            if activate:
+                argv += ["-activate", activate]
+            if group:
+                argv += ["-group", group]
+            return argv, {}
         exe = which("osascript")
         return ([exe, *_MAC_SCRIPT, title, message], {}) if exe else None
     if system == "Linux":
@@ -317,20 +355,35 @@ def main(argv: Optional[list[str]] = None) -> int:
     title, message = title_message(data, pending)
     system = platform.system()
     launch = focus_url(data, pending) if system == "Windows" and in_zed() else ""
-    cmd = build_command(system, title, message, wsl=(system == "Linux" and is_wsl()), launch=launch)
+    mac = system == "Darwin"
+    opts: dict = {"wsl": system == "Linux" and is_wsl(), "launch": launch}
+    if mac:
+        sid = str(data.get("session_id") or "")
+        opts.update(which=mac_which, activate=mac_activate_id(), group=f"claude-code-{sid}" if sid else "")
+    cmd = build_command(system, title, message, **opts)
     if dry:
         print(json.dumps({"system": system, "title": title, "message": message, "launch": launch,
                           "argv": cmd[0] if cmd else None}, indent=2, ensure_ascii=False))
         return 0
     if not cmd:
         return 0
+    ok = run(cmd)
+    if mac and not ok and Path(cmd[0][0]).name == "terminal-notifier":
+        # Not installed right or notifications not allowed for it: fall back to osascript.
+        fallback = build_command(system, title, message, **{**opts, "use_terminal_notifier": False})
+        if fallback:
+            run(fallback)
+    return 0
+
+
+def run(cmd: tuple[list[str], dict[str, str]]) -> bool:
     argv_, extra = cmd
     try:
-        subprocess.run(argv_, env={**os.environ, **extra}, timeout=TIMEOUT_S,
-                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+        r = subprocess.run(argv_, env={**os.environ, **extra}, timeout=TIMEOUT_S,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+        return r.returncode == 0
     except (OSError, subprocess.SubprocessError):
-        pass
-    return 0
+        return False
 
 
 if __name__ == "__main__":

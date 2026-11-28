@@ -42,6 +42,36 @@ class BuildCommand(unittest.TestCase):
         self.assertEqual(argv[-2:], ["T", 'say "hi"'])
         self.assertEqual(env, {})
 
+    def test_macos_prefers_terminal_notifier(self):
+        argv, env = notify.build_command("Darwin", "T", "Approve Bash: ls\nmy session",
+                                         which_only("terminal-notifier", "osascript"),
+                                         activate="dev.zed.Zed", group="claude-code-abc")
+        self.assertEqual(argv[0], "/bin/terminal-notifier")
+        flags = dict(zip(argv[1::2], argv[2::2]))
+        self.assertEqual(flags["-title"], "T")
+        self.assertEqual(flags["-message"], "Approve Bash: ls")
+        self.assertEqual(flags["-subtitle"], "my session")
+        self.assertEqual(flags["-activate"], "dev.zed.Zed")
+        self.assertEqual(flags["-group"], "claude-code-abc")
+        self.assertEqual(env, {})
+
+    def test_macos_terminal_notifier_omits_empty_options(self):
+        argv, _ = notify.build_command("Darwin", "T", "M", which_only("terminal-notifier"))
+        for flag in ("-subtitle", "-activate", "-group"):
+            self.assertNotIn(flag, argv)
+
+    def test_macos_can_skip_terminal_notifier(self):
+        argv, _ = notify.build_command("Darwin", "T", "M", which_only("terminal-notifier", "osascript"),
+                                       use_terminal_notifier=False)
+        self.assertEqual(argv[0], "/bin/osascript")
+
+    def test_macos_activate_id(self):
+        self.assertEqual(notify.mac_activate_id({"__CFBundleIdentifier": "dev.zed.Zed"}), "dev.zed.Zed")
+        self.assertEqual(notify.mac_activate_id({"__CFBundleIdentifier": "dev.zed.Zed",
+                                                 "NOTIFY_HOOK_ACTIVATE": "com.apple.Terminal"}),
+                         "com.apple.Terminal")
+        self.assertEqual(notify.mac_activate_id({}), "")
+
     def test_linux_notify_send(self):
         argv, _ = notify.build_command("Linux", "T", "M", which_only("notify-send"))
         self.assertEqual(argv[0], "/bin/notify-send")

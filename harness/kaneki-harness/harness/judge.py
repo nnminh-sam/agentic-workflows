@@ -11,6 +11,9 @@ in code-review generations 4 and 5). Here the review of evidence is a judge with
   test survived its mutation cannot be PASS.
 - J3 mutation proof: for each critical check `mutations.json` (written in coding) names the line that implements it;
   `sdlc mutate` breaks that line, runs the check's tests, and restores the file. A test that still passes is vacuous.
+  The profile's `evidence.mutation` scopes it: `include` / `exclude` globs name the product files worth breaking
+  (business logic, parsing, validation), test code is refused, and an optional `sweep` runs a mutation tool
+  (Stryker, mutmut, ...) over the in-scope files: `sdlc mutate --sweep` records its score and survivors for the judges.
 - J4 two judges: A and B must agree on every critical check; a disagreement is a critical-logic question for the user.
 - J5 calibration: approved verdicts go to `<project>/.sdlc/judge-calibration.jsonl`; `sdlc judge-miss` records one a
   later stage overturned. Above MISS_RATE_STRICT, a PASS below High confidence must ESCALATE instead.
@@ -20,7 +23,8 @@ Rules (the judge sees each in judge-facts.json):
   EVD-B  observed = expected (the driver's FAIL is final)
   EVD-C  the case ran (run.json PASS or FAIL)
   EVD-D  a critical check names the test line or step that observed it
-  EVD-M  a critical check's mutation was killed (or mutations.json says why there is none)
+  EVD-M  a critical check's mutation was killed (or mutations.json says why there is none, or the profile's
+         evidence.mutation scope keeps its file out). Test code is never a target.
   EVD-E  every changed source file is observed by some case, or the judge says why not (uncoveredFiles)
 """
 
@@ -100,6 +104,9 @@ def facts(s: Any) -> dict[str, Any]:
                 mres = (muts.get(chk["id"]) or {}).get("status")
                 if isinstance(t, dict) and t.get("none"):
                     pass  # coding said why this check has no mutation target
+                elif mres == "out-of-scope" and isinstance(t, dict) and mutation_scope(
+                        str(t.get("file") or ""), mutation_config(s.profile)) not in (None, "test-code"):
+                    pass  # the profile keeps this file out of mutation (glue or presentation; other evidence covers it)
                 elif mres == "survived":
                     rules.append("EVD-M: the test still passes with the guarded line broken (vacuous test)")
                 elif mres != "killed":
@@ -109,19 +116,53 @@ def facts(s: Any) -> dict[str, Any]:
                               "observed": e.get("observed"), "expected": e.get("expected"), "source": src,
                               "rules": rules, "determined": determined,
                               "mutation": (muts.get(chk["id"]) or {}).get("status")}
-    return {"ticket": s.ctx["ticket"], "at": _now(), "checks": out, "uncoveredFiles": uncovered_files(s, observed_files)}
+    res = {"ticket": s.ctx["ticket"], "at": _now(), "checks": out, "uncoveredFiles": uncovered_files(s, observed_files)}
+    sw = _json(tdir / "evidence" / "mutation-sweep.json")
+    if isinstance(sw, dict):  # the tool sweep is context for the judges, not a rule: they weigh its survivors
+        res["mutationSweep"] = {k: sw.get(k) for k in ("at", "ok", "score", "minScore", "counts", "perFile", "survivors")}
+    return res
+
+
+SOURCE_RE = re.compile(r"\.(ts|tsx|js|jsx|mjs|py|php|dart|go|rb|java|kt|cs)$")
+
+
+def changed_sources(repo: dict[str, Any]) -> list[str]:
+    """Non-test source files the ticket changed or added in its checkout (since the repository's startHead)."""
+    root = Path(repo.get("worktree") or repo["path"])
+    base = repo.get("startHead")
+    if not base:
+        return []
+    changed = [ln.strip() for ln in _git(root, "diff", "--name-only", base).splitlines() if ln.strip()]
+    for ln in _git(root, "status", "--porcelain", "--untracked-files=all").splitlines():
+        if ln.startswith("??"):
+            changed.append(ln[3:].strip())
+    return [f for f in dict.fromkeys(changed)
+            if not TEST_PATH_RE.search(f) and SOURCE_RE.search(f) and (root / f).is_file()]
+
+
+def changed_ranges(repo: dict[str, Any], files: list[str]) -> list[str]:
+    """`file:start-end` per changed hunk (the new side) of each file; a file added in the ticket is taken whole."""
+    root = Path(repo.get("worktree") or repo["path"])
+    base = repo.get("startHead")
+    out: list[str] = []
+    for f in files:
+        diff = _git(root, "diff", "-U0", base, "--", f) if base else ""
+        hunks = re.findall(r"^@@ -\S+ \+(\d+)(?:,(\d+))? @@", diff, re.M)
+        if not diff.strip():
+            out.append(f)  # untracked: new in this ticket
+            continue
+        for start, count in hunks:
+            n = int(count) if count else 1
+            if n > 0:
+                out.append(f"{f}:{int(start)}-{int(start) + n - 1}")
+    return out
 
 
 def uncovered_files(s: Any, observed: set[str]) -> list[str]:
     """EVD-E: changed non-test source files that no observing test or step imports or names."""
     repo = s.ctx["repositories"][0]
     root = Path(repo.get("worktree") or repo["path"])
-    base = repo.get("startHead")
-    if not base:
-        return []
-    changed = [ln.strip() for ln in _git(root, "diff", "--name-only", base).splitlines() if ln.strip()]
-    changed += [ln[3:].strip() for ln in _git(root, "status", "--porcelain").splitlines() if ln.startswith("??")]
-    sources = [f for f in dict.fromkeys(changed) if not TEST_PATH_RE.search(f) and re.search(r"\.(ts|tsx|js|jsx|mjs|py|php|dart|go|rb|java|kt|cs)$", f)]
+    sources = changed_sources(repo)
     texts = []
     for rel in observed:
         p = root / rel
@@ -341,10 +382,37 @@ def restore_leftovers(s: Any) -> list[str]:
     return restored
 
 
+def mutation_config(profile: dict[str, Any]) -> dict[str, Any]:
+    """`evidence.mutation` of the profile: which product files need line mutations, and an optional tool sweep."""
+    return ((profile.get("evidence") or {}).get("mutation")) or {}
+
+
+def mutation_scope(rel: str, mcfg: dict[str, Any]) -> str | None:
+    """None when `rel` must be line-mutated; otherwise why it is outside the mutation scope.
+
+    Test code is never a target: breaking a test helper or fake proves nothing about the product. The profile's
+    `include` / `exclude` globs keep mutation on logic where a quiet mistake gives wrong results (business logic,
+    parsing, validation) and off glue and presentation (routes, UI, formatting) that other evidence covers.
+    """
+    from fnmatch import fnmatch
+    rel = rel.replace("\\", "/")
+    while rel.startswith("./"):
+        rel = rel[2:]
+    if TEST_PATH_RE.search(rel):
+        return "test-code"
+    if any(fnmatch(rel, g) for g in mcfg.get("exclude") or []):
+        return "excluded by evidence.mutation.exclude"
+    include = mcfg.get("include") or []
+    if include and not any(fnmatch(rel, g) for g in include):
+        return "outside evidence.mutation.include"
+    return None
+
+
 def mutate(s: Any, only: str | None = None) -> dict[str, Any]:
     """Break each critical check's guarded line (mutations.json), run that case's tests, restore the file."""
     from . import env as E
     from . import evidence as EV
+    mcfg = mutation_config(s.profile)
     restored = restore_leftovers(s)
     tc = EV.load_testcases(s.ticket.dir)
     if tc is None:
@@ -374,6 +442,15 @@ def mutate(s: Any, only: str | None = None) -> dict[str, Any]:
             continue
         if c["run"]["kind"] != "repo-test":
             results[cid] = {"status": "error", "detail": "mutation needs a repo-test case"}
+            continue
+        why = mutation_scope(str(t.get("file") or ""), mcfg)
+        if why == "test-code":
+            results[cid] = {"status": "error", "file": t.get("file"),
+                            "detail": "the target is test code (a test, helper or fake): break the product line that "
+                                      "implements the check, or give {\"none\": \"why\"} (update mutations.json)"}
+            continue
+        if why:
+            results[cid] = {"status": "out-of-scope", "file": t.get("file"), "detail": why}
             continue
         path = (root / t["file"]).resolve()
         if root.resolve() not in path.parents or not path.is_file():
@@ -405,6 +482,7 @@ def mutate(s: Any, only: str | None = None) -> dict[str, Any]:
         cls = EV.classify(r["exit"], Path(r["log"]).read_text(encoding="utf-8", errors="replace"))
         status = "survived" if r["exit"] == 0 else ("error" if cls == "infra" else "killed")
         results[cid] = {"status": status, "file": t["file"], "line": t["line"], "exit": r["exit"], "log": r["log"]}
+    results = {k: v for k, v in results.items() if k in targets}  # a check dropped from mutations.json leaves no result
     out = s.ticket.dir / "evidence" / "mutations.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps({"at": _now(), "checks": results}, indent=2) + "\n", encoding="utf-8")
@@ -414,3 +492,89 @@ def mutate(s: Any, only: str | None = None) -> dict[str, Any]:
     return {"ok": not any(r["status"] in ("survived", "error") for r in results.values()), "results": counts,
             "survived": [k for k, r in results.items() if r["status"] == "survived"], "restored": restored,
             "file": str(out)}
+
+
+# A mutant counts as detected when the tests failed (Killed) or hung (Timeout); the score is detected over all
+# mutants that were tested or left uncovered (mutation-testing-report-schema, used by Stryker and others).
+_DETECTED = ("Killed", "Timeout")
+_UNDETECTED = ("Survived", "NoCoverage")
+
+
+def _sweep_summary(report: dict[str, Any], root: Path, mcfg: dict[str, Any]) -> dict[str, Any]:
+    counts: dict[str, int] = {}
+    per_file: dict[str, dict[str, Any]] = {}
+    survivors: list[dict[str, Any]] = []
+    for name, f in (report.get("files") or {}).items():
+        rel = Path(name).as_posix()
+        try:
+            rel = Path(name).resolve().relative_to(root.resolve()).as_posix()
+        except ValueError:
+            pass
+        fc: dict[str, int] = {}
+        for m in f.get("mutants") or []:
+            st = str(m.get("status") or "Unknown")
+            fc[st] = fc.get(st, 0) + 1
+            counts[st] = counts.get(st, 0) + 1
+            if st in _UNDETECTED:
+                loc = (m.get("location") or {}).get("start") or {}
+                survivors.append({"file": rel, "line": loc.get("line"), "status": st,
+                                  "mutator": m.get("mutatorName"), "replacement": m.get("replacement")})
+        det = sum(fc.get(k, 0) for k in _DETECTED)
+        tot = det + sum(fc.get(k, 0) for k in _UNDETECTED)
+        per_file[rel] = {"counts": fc, "score": round(100 * det / tot, 1) if tot else None,
+                         "inScope": mutation_scope(rel, mcfg) is None}
+    det = sum(counts.get(k, 0) for k in _DETECTED)
+    tot = det + sum(counts.get(k, 0) for k in _UNDETECTED)
+    return {"counts": counts, "score": round(100 * det / tot, 1) if tot else None, "perFile": per_file,
+            "survivors": survivors}
+
+
+def sweep(s: Any) -> dict[str, Any]:
+    """`sdlc mutate --sweep`: run the profile's mutation tool over the in-scope files and record score and survivors.
+
+    The tool makes every mutant (operators, conditions, literals, removed blocks) instead of one hand-picked line per
+    check, runs only the tests that cover each, and costs machine time, not agent tokens.
+    """
+    from . import env as E
+    mcfg = mutation_config(s.profile)
+    sw = mcfg.get("sweep") or {}
+    if not sw.get("command") or not sw.get("report"):
+        raise HarnessError("G7: the profile has no evidence.mutation.sweep {command, report}: no mutation tool is "
+                           "configured for this project (line mutations still run with `sdlc mutate`)")
+    cfg = E.config(s.profile) or {}
+    repo = E._repo(s, cfg, None) if cfg else s.ctx["repositories"][0]
+    root = E._checkout(repo)
+    env = E.process_env(s, cfg) if cfg else None
+    files = [f for f in changed_sources(repo) if mutation_scope(f, mcfg) is None]
+    if not files:
+        out0 = {"at": _now(), "ok": True, "score": None, "counts": {}, "perFile": {}, "survivors": [],
+                "detail": "the ticket changed no file inside evidence.mutation.include: nothing to sweep"}
+        dest = s.ticket.dir / "evidence" / "mutation-sweep.json"
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_text(json.dumps(out0, indent=2) + "\n", encoding="utf-8")
+        return {"ok": True, "score": None, "detail": out0["detail"], "survivors": 0, "file": str(dest)}
+    # {ranges}: the changed lines of each in-scope file as `file:start-end`, comma separated (Stryker --mutate),
+    # so a ticket pays only for the code it touched; {files} / {filesSpaced}: whole files, comma / space separated
+    ranges = changed_ranges(repo, files)
+    vals = {**(E.values(s, cfg, repo) if cfg else {}), "checkout": str(root), "ticketDir": str(s.ticket.dir),
+            "files": ",".join(files), "filesSpaced": " ".join(files), "ranges": ",".join(ranges)}
+    report = Path(E.fmt(sw["report"], vals))
+    report = report if report.is_absolute() else root / report
+    report.unlink(missing_ok=True)  # never read a report left from an earlier run
+    logs = s.ticket.dir / "evidence" / "logs"
+    r = E.run(E.fmt(sw["command"], vals), root, env, logs / "mutation-sweep.log", int(sw.get("timeoutSeconds") or 3600))
+    data = _json(report)
+    min_score = sw.get("minScore")
+    out: dict[str, Any] = {"at": _now(), "command": sw["command"], "exit": r["exit"], "log": r["log"],
+                           "report": str(report), "minScore": min_score, "files": files, "ranges": ranges,
+                           "seconds": r.get("seconds")}
+    if not isinstance(data, dict):
+        out.update(ok=False, detail=f"the tool wrote no report at {report} (see the log)")
+    else:
+        out.update(_sweep_summary(data, root, mcfg))
+        out["ok"] = out["score"] is not None and (min_score is None or out["score"] >= float(min_score))
+    dest = s.ticket.dir / "evidence" / "mutation-sweep.json"
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    dest.write_text(json.dumps(out, indent=2) + "\n", encoding="utf-8")
+    return {k: out.get(k) for k in ("ok", "score", "minScore", "counts", "detail")} | {
+        "survivors": len(out.get("survivors") or []), "file": str(dest)}
