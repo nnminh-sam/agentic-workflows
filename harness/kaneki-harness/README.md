@@ -2,17 +2,22 @@
 
 A generic, gated SDLC ticket harness for coding agents (Claude Code, Codex, Antigravity; also Gemini CLI,
 Cursor, OpenCode), ported from `wms-flow` 1.22.4. It runs from a terminal or from Zed's Agent Panel.
-One ticket (bug or feature) goes from intake through analysis, approved plan, coding, independent
-review, test cases, real-surface evidence, final review with receipts, delivery drafts, and the after-PR
-review-fix loop. Everything project-specific (tracker, stacks, platforms, rules, testcase format, evidence,
+One ticket (bug or feature) goes from intake through analysis, approved plan, test cases (judged before any
+code), coding, independent review, real-surface evidence (judged by two agents), final review with receipts,
+delivery drafts, and the after-PR review-fix loop. Everything project-specific (tracker, stacks, platforms, rules, testcase format, evidence,
 delivery) lives in a project profile and adapters.
 
-Status: **draft v0.1**. The driver and onboarding run end to end (see Tests); adapters and rulepacks are starter sets.
+Status: **v0.2**. The driver and onboarding run end to end (see Tests); adapters and rulepacks are starter sets.
+The redesigned flow (test cases before code, judges, the `standard` lane) has tests but no pilot ticket yet.
+
+**Start with the guide:** [docs/guide/index.html](docs/guide/index.html) (open it in a browser). It covers the
+flow, every node, the architecture, day-to-day use, and setup per agent, with citations to the source. Where this
+README and the guide disagree, the guide, `graph/lifecycle.json` and `playbooks/` win.
 
 ## Layout
 
 ```
-graph/lifecycle.json          the core graph (17 nodes, 4 layers, 2 extension slots; families add more)
+graph/lifecycle.json          the core graph (21 nodes incl. 3 lite-only, 5 layers, 2 extension slots; families add more)
 harness/                      driver library (stdlib only, Python 3.9+; tested on Windows, Linux, 3.9–3.12)
 skills/kaneki-flow/           the controller skill: SKILL.md, node cards, agents, packet template (rendered per host on install)
 hosts/<host>/                 per-agent tool binding (preamble.md) and model tiers (tiers.json)
@@ -24,7 +29,8 @@ rulepacks/                    core rules + per-stack packs
 templates/                    commit / PR / tracker reply / testcase templates
 examples/generic-web/         TypeScript API + web, GitHub
 examples/wms/                 the WMS/Kai setup re-expressed: Backlog, Laravel + Flutter, IF as a family
-docs/design.md                architecture and extension points
+docs/guide/                   the guide: index, flow, nodes, architecture, usage, claude / antigravity setup
+docs/design.md                design rules and extension points (short; the guide has the detail)
 docs/porting-from-wms-flow.md node-by-node map of what was kept, merged and dropped
 docs/zed-workspace/plan.md    plan: Zed + ACP (Claude Code, Codex, Antigravity) and the web board (diagram: docs/zed-acp-any-agent.html)
 tests/                        end-to-end driver tests
@@ -40,7 +46,7 @@ python skills/kaneki-flow/scripts/sdlc.py install --host codex  --target /path/t
 
 # 2. in the agent, inside the workspace (Claude Code shown; other agents: "use the kaneki-flow skill for ISSUE-123")
 /kaneki-onboarding            # detect, verify, ask (git account, languages), write sdlc.profile.json
-/kaneki-flow ISSUE-123        # analysis → plan → code → review → tests → evidence → final review → drafts
+/kaneki-flow ISSUE-123        # analysis → plan → test cases → code → review → evidence → final review → drafts
 /kaneki-ship ISSUE-123        # the only step that commits, pushes and opens the PR (after you approve)
 ```
 
@@ -52,13 +58,14 @@ is working. The first install writes `.sdlc/host.local.json` (the default agent)
 
 ## Lanes: small changes stay small
 
-| Lane | Trace | Subagents | Worktree |
+| Lane | Trace | Subagents and tiers | Worktree |
 | --- | --- | --- | --- |
 | `lite` | scope (you approve) → change → check → delivery-drafts → deliverable-ready | 1 (routine reviewer) | no: in place, on a ticket branch |
-| `full` (default) | the whole graph (11 nodes for a bug) | ~12: coding on light (Haiku), reviews on routine, semantic review on deep | yes |
+| `standard` (the controller's default) | the full graph minus requirement-analysis and impact-analysis: one deep plan unit + plan reviewer → test cases ⇄ judge → coding ⇄ technical ∥ semantic review → evidence + two judges → final review → drafts by the controller | coding on light, test cases / technical review / evidence on routine, plan, test-case judge and semantic review on deep | yes |
+| `full` | every node, with separate requirement and impact analysis | as `standard`, plus the analysis units | yes |
 
 ```bash
-/kaneki-flow CSS-12 --lite        # or: sdlc init --ticket CSS-12 --kind feature --lane lite
+/kaneki-flow CSS-12 --lite        # or --standard / --full; the driver: sdlc init --ticket CSS-12 --kind feature --lane lite
 sdlc lane --ticket CSS-12 --set full --reason "touches the API"   # escalate when it turns out bigger
 ```
 
