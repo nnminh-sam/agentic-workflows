@@ -1674,7 +1674,7 @@ def cmd_judge_facts(args: argparse.Namespace) -> None:
 def cmd_mutate(args: argparse.Namespace) -> int:
     """`sdlc mutate`: break each critical check's guarded line, run its tests, restore the file (J3)."""
     from . import judge as J
-    res = J.mutate(Session(args), args.check)
+    res = J.sweep(Session(args)) if args.sweep else J.mutate(Session(args), args.check)
     out(res)
     return 0 if res["ok"] else 1
 
@@ -2378,6 +2378,8 @@ def build_parser() -> argparse.ArgumentParser:
     x = sub.add_parser("mutate", parents=[ticketed], help="mutation proof: break each critical check's guarded line "
                                                            "(mutations.json), run its tests, restore the file")
     x.add_argument("--check", help="only this check id")
+    x.add_argument("--sweep", action="store_true", help="run the profile's mutation tool (evidence.mutation.sweep) "
+                                                        "over the in-scope files instead; records score and survivors")
     x.set_defaults(fn=cmd_mutate)
 
     x = sub.add_parser("judge-miss", parents=[ticketed], help="record that a later stage overturned a judge's verdict")
