@@ -313,6 +313,55 @@
         "template": {
           "type": "string",
           "description": "Optional evidence workbook/report template."
+        },
+        "mutation": {
+          "type": "object",
+          "description": "Scope of the mutation proof (J3). Mutate where a quiet mistake gives wrong results (business logic, parsing, validation); leave glue and presentation (routes, UI, formatting, generated SQL) to other evidence. Test code is never a target.",
+          "properties": {
+            "include": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Globs (repo-relative) of product files whose critical checks need a killed line mutation. Empty: every non-test file."
+            },
+            "exclude": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Globs kept out even when included."
+            },
+            "reason": {
+              "type": "string",
+              "description": "Why this scope: shown to reviewers and judges."
+            },
+            "sweep": {
+              "type": "object",
+              "description": "Optional mutation tool over the in-scope files (`sdlc mutate --sweep`).",
+              "properties": {
+                "command": {
+                  "type": "string",
+                  "description": "Shell command run in the ticket checkout. Filled in: {ranges} (changed lines of the in-scope files as file:start-end, comma separated), {files} / {filesSpaced} (whole files), {ticketDir}, {ticket}, {worktree}."
+                },
+                "report": {
+                  "type": "string",
+                  "description": "Path of the JSON report it writes (mutation-testing-report-schema), relative to the checkout or absolute."
+                },
+                "minScore": {
+                  "type": "number",
+                  "description": "Mutation score (0-100) below which the sweep is not ok."
+                },
+                "timeoutSeconds": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "command",
+                "report"
+              ]
+            }
+          }
         }
       }
     },

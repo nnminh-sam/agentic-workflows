@@ -14,11 +14,18 @@
    evidence run, so the tests stay ordinary regression tests in CI). Live cases (`surface` web or api) are e2e
    tests next to the unit tests (Playwright test, supertest ...), written here and code-reviewed; the evidence node
    runs them and never writes scripts. A case's `run.command` must select exactly its tests.
-5. For every `critical` check of a `repo-test` case, write `mutations.json` in the ticket folder: the line that
-   implements the check, which `sdlc mutate` breaks to prove the test is not vacuous (J3):
+5. For every `critical` check of a `repo-test` case, write `mutations.json` in the ticket folder: the product line
+   that implements the check, which `sdlc mutate` breaks to prove the test is not vacuous (J3):
    `{"TC-1.a1": {"file": "src/lib/flags.ts", "line": 41, "find": "if (!enabled) return notFound()", "replace": ""}}`,
-   or `{"TC-1.a1": {"none": "<why no single line implements it>"}}`. Run `sdlc mutate --ticket <id>`: a check whose
-   test still passes with its line broken needs a stronger test before you hand back.
+   or `{"TC-1.a1": {"none": "<why no single line implements it>"}}`. Never target test code (tests, helpers, fakes):
+   the driver refuses it, because breaking a fake proves nothing about the product; point at the product line, or
+   say `none` (for example logic that lives in SQL, which a database test covers). The profile's
+   `evidence.mutation.include` / `exclude` scope it: a target outside the scope is recorded `out-of-scope` and not
+   run, so spend targets on business logic, parsing and validation, not on routes, UI or formatting. Run
+   `sdlc mutate --ticket <id>`: a check whose test still passes with its line broken needs a stronger test before
+   you hand back. When the profile has `evidence.mutation.sweep`, also run `sdlc mutate --ticket <id> --sweep` once
+   at the end: the tool breaks every operator and branch of the in-scope files; strengthen the tests for its
+   survivors in the logic this ticket changed, and say in `implementation.md` why any survivor left is harmless.
 6. Never commit or push (the guard and `sdlc git` refuse it; only kaneki-ship commits). Never edit a test to make it pass unless the plan says the test was wrong.
 
 **G6** before any write to shared state (shared DB, queue, external service): the controller asks first and

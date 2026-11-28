@@ -83,6 +83,85 @@ class FactsAndVerdicts(JudgeBase):
         self.assertTrue(any(r.startswith("EVD-M") for r in fx["TC-3.a1"]["rules"]))
         self.assertEqual(fx["TC-2.a1"]["rules"], [])  # not critical: no mutation needed
 
+    def set_mutation(self, mcfg: dict) -> None:
+        prof = json.loads(self.profile.read_text(encoding="utf-8"))
+        prof.setdefault("evidence", {"surfaces": {}})["mutation"] = mcfg
+        self.profile.write_text(json.dumps(prof), encoding="utf-8")
+
+    def test_test_code_is_never_a_mutation_target(self) -> None:
+        (self.repo / "tests").mkdir()
+        (self.repo / "tests" / "fake_store.py").write_text("def get():\n    return 404\n")
+        (self.td / "mutations.json").write_text(json.dumps({
+            "TC-1.a1": {"file": "tests/fake_store.py", "line": 2, "find": "return 404", "replace": "return 200"}}),
+            encoding="utf-8")
+        original = (self.repo / "tests" / "fake_store.py").read_bytes()
+        code, res = run("mutate", "--ticket", self.T, *self.p)
+        self.assertEqual(code, 1, res)
+        self.assertEqual(res["results"], {"error": 1})
+        self.assertEqual((self.repo / "tests" / "fake_store.py").read_bytes(), original)  # never touched
+        self.assertTrue(any(r.startswith("EVD-M") for r in J.facts(self.s())["checks"]["TC-1.a1"]["rules"]))
+
+    def test_profile_scope_skips_glue_and_keeps_logic(self) -> None:
+        (self.repo / "routes.py").write_text("def route():\n    return 404\n")
+        (self.td / "mutations.json").write_text(json.dumps({
+            "TC-1.a1": {"file": "flags.py", "line": 2, "find": "if not enabled: return 404", "replace": "pass"},
+            "TC-3.a1": {"file": "routes.py", "line": 2, "find": "return 404", "replace": "return 200"}}),
+            encoding="utf-8")
+        self.set_mutation({"include": ["flags.py", "lib/**"], "reason": "logic only"})
+        code, res = run("mutate", "--ticket", self.T, *self.p)
+        self.assertEqual(code, 0, res)  # TC-3's vacuous test is not run: routes.py is out of scope
+        self.assertEqual(res["results"], {"killed": 1, "out-of-scope": 1})
+        fx = J.facts(self.s())["checks"]
+        self.assertEqual(fx["TC-1.a1"]["rules"], [])
+        self.assertEqual(fx["TC-3.a1"]["mutation"], "out-of-scope")
+        self.assertFalse(any(r.startswith("EVD-M") for r in fx["TC-3.a1"]["rules"]))
+        # the profile widens the scope later: the stale out-of-scope result no longer satisfies EVD-M
+        self.set_mutation({"include": ["*.py"]})
+        self.assertTrue(any(r.startswith("EVD-M") for r in J.facts(self.s())["checks"]["TC-3.a1"]["rules"]))
+
+    def test_sweep_records_score_and_survivors(self) -> None:
+        report = {"schemaVersion": "1", "thresholds": {"high": 80, "low": 60}, "files": {
+            "flags.py": {"language": "python", "source": "", "mutants": [
+                {"id": "1", "mutatorName": "ConditionalExpression", "replacement": "if True",
+                 "status": "Killed", "location": {"start": {"line": 2, "column": 5}, "end": {"line": 2, "column": 20}}},
+                {"id": "2", "mutatorName": "EqualityOperator", "replacement": "!=", "status": "Survived",
+                 "location": {"start": {"line": 3, "column": 5}, "end": {"line": 3, "column": 9}}},
+                {"id": "3", "mutatorName": "StringLiteral", "replacement": "empty", "status": "Timeout",
+                 "location": {"start": {"line": 3, "column": 1}, "end": {"line": 3, "column": 2}}}]}}}
+        (self.repo / "report.src.json").write_text(json.dumps(report), encoding="utf-8")
+        self.set_mutation({"include": ["flags.py"], "sweep": {
+            "command": f'"{PY}" -c "import shutil; shutil.copy(\'report.src.json\', \'out/report.json\')"',
+            "report": "out/report.json", "minScore": 60}})
+        (self.repo / "out").mkdir()
+        code, res = run("mutate", "--ticket", self.T, "--sweep", *self.p)
+        self.assertEqual(code, 0, res)
+        self.assertEqual(res["score"], 66.7)
+        self.assertEqual(res["survivors"], 1)
+        sw = J.facts(self.s())["mutationSweep"]
+        self.assertEqual(sw["survivors"], [{"file": "flags.py", "line": 3, "status": "Survived",
+                                            "mutator": "EqualityOperator", "replacement": "!="}])
+        self.assertTrue(sw["perFile"]["flags.py"]["inScope"])
+        self.set_mutation({"include": ["flags.py"], "sweep": {"command": "true", "report": "out/report.json",
+                                                              "minScore": 60}})
+        code, res = run("mutate", "--ticket", self.T, "--sweep", *self.p)
+        self.assertEqual(code, 1, res)  # the old report was removed first: no report means not ok
+        self.assertIn("wrote no report", res["detail"])
+        self.set_mutation({"include": ["lib/**"], "sweep": {"command": "false", "report": "out/report.json"}})
+        code, res = run("mutate", "--ticket", self.T, "--sweep", *self.p)
+        self.assertEqual(code, 0, res)  # no changed file is in scope: the tool is not even started
+        self.assertIn("nothing to sweep", res["detail"])
+
+    def test_sweep_mutates_only_the_changed_lines(self) -> None:
+        import subprocess
+        g = ["git", "-C", str(self.repo), "-c", "user.email=t@t", "-c", "user.name=t"]
+        subprocess.run([*g, "add", "flags.py"], check=True)
+        subprocess.run([*g, "commit", "-qm", "flags"], check=True)
+        head = subprocess.run([*g, "rev-parse", "HEAD"], check=True, capture_output=True, text=True).stdout.strip()
+        (self.repo / "flags.py").write_text("def page(enabled):\n    if not enabled: return 404\n    return 201\n")
+        (self.repo / "new.py").write_text("x = 1\n")
+        repo = {"path": str(self.repo), "startHead": head}
+        self.assertEqual(J.changed_ranges(repo, ["flags.py", "new.py"]), ["flags.py:3-3", "new.py"])
+
     def test_interrupted_mutation_is_restored_first(self) -> None:
         bdir = self.td / "evidence" / "mutation-backup"
         bdir.mkdir(parents=True)
