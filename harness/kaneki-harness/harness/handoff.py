@@ -54,7 +54,7 @@ def build(s: Any) -> list[str]:
     if b and b.get("level"):
         lines += ["", "## Budget", f"- {b['level']}" + (f": {'; '.join(b.get('reasons') or [])[:300]}" if b.get("reasons") else "")]
     from . import env as E
-    if E.config(s.profile):
+    if E.config(s.profile, s.ctx):
         st = E.load_state(s)
         lines += ["", "## Evidence environment",
                   f"- {'server pid ' + str(st['pid']) + ' at ' + str(st.get('baseUrl')) if st.get('pid') else 'not up'}"
