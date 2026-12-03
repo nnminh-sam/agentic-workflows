@@ -422,7 +422,7 @@ def mutate(s: Any, only: str | None = None) -> dict[str, Any]:
         raise HarnessError("G7: no mutations.json in the ticket (coding names, per critical check, the line that "
                            "implements it: {\"TC-1.a1\": {\"file\": \"src/x.ts\", \"line\": 41, \"find\": \"...\", "
                            "\"replace\": \"...\"}} or {\"TC-1.a1\": {\"none\": \"why\"}})")
-    cfg = E.config(s.profile) or {}
+    cfg = E.config(s.profile, s.ctx) or {}
     repo = E._repo(s, cfg, None) if cfg else s.ctx["repositories"][0]
     root = E._checkout(repo)
     env = E.process_env(s, cfg) if cfg else None
@@ -541,7 +541,7 @@ def sweep(s: Any) -> dict[str, Any]:
     if not sw.get("command") or not sw.get("report"):
         raise HarnessError("G7: the profile has no evidence.mutation.sweep {command, report}: no mutation tool is "
                            "configured for this project (line mutations still run with `sdlc mutate`)")
-    cfg = E.config(s.profile) or {}
+    cfg = E.config(s.profile, s.ctx) or {}
     repo = E._repo(s, cfg, None) if cfg else s.ctx["repositories"][0]
     root = E._checkout(repo)
     env = E.process_env(s, cfg) if cfg else None

@@ -67,12 +67,29 @@ def _now() -> str:
 
 # --- configuration ---------------------------------------------------------------------------------------------
 
-def config(profile: dict[str, Any]) -> dict[str, Any] | None:
-    return ((profile.get("environment") or {}).get("evidence")) or None
+def config(profile: dict[str, Any], ctx: dict[str, Any] | None = None) -> dict[str, Any] | None:
+    """The evidence environment for a ticket. `byRepo` holds per-repository overrides for projects whose repos run
+    differently (one on a Postgres container, another on file storage): when the ticket does not touch the base
+    block's `repo` but touches a repo listed in `byRepo`, that entry is laid over the base block (a key replaces the
+    base value, null removes it) and becomes the block's `repo`. Without a ticket context, or when the ticket touches
+    the base repo, the base block applies unchanged."""
+    base = (profile.get("environment") or {}).get("evidence")
+    if not base:
+        return None
+    by_repo = base.get("byRepo") or {}
+    cfg = {k: v for k, v in base.items() if k != "byRepo"}
+    ids = [r["id"] for r in ((ctx or {}).get("repositories") or [])]
+    if not by_repo or not ids or (cfg.get("repo") or ids[0]) in ids:
+        return cfg
+    pick = next((i for i in ids if i in by_repo), None)
+    if pick is None:
+        return cfg
+    merged = {**cfg, **by_repo[pick], "repo": pick}
+    return {k: v for k, v in merged.items() if v is not None}
 
 
 def _require(s: Any) -> dict[str, Any]:
-    cfg = config(s.profile)
+    cfg = config(s.profile, s.ctx)
     if not cfg:
         raise HarnessError("G7: the profile has no environment.evidence block: the harness has no evidence "
                            "environment to manage for this project (kaneki-onboarding writes it)")

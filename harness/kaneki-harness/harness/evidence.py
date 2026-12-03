@@ -188,7 +188,7 @@ def summary(results: dict[str, Any]) -> dict[str, int]:
 def env_runner(s: Any, repo_id: str | None = None) -> Callable[[dict[str, Any], Path], dict[str, Any]]:
     """Each case's command in the evidence worktree with the env loaded (harness/env.py)."""
     from . import env as E
-    cfg = E.config(s.profile) or {}
+    cfg = E.config(s.profile, s.ctx) or {}
     import os
     from . import steps as ST
     if cfg:
