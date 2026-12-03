@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "host": "claude",
   "dispatchMode": "native",
   "modelSelection": "explicit",
@@ -8,30 +8,26 @@
   "tiers": {
     "light": {
       "model": "haiku",
-      "contextWindow": 200000,
+      "contextWindow": 1000000,
       "aliases": [
         "haiku",
-        "claude-haiku-4-5",
-        "claude-3-5-haiku"
+        "claude-haiku-5-5"
       ]
     },
     "routine": {
       "model": "sonnet",
-      "contextWindow": 200000,
+      "contextWindow": 1000000,
       "aliases": [
         "sonnet",
-        "claude-sonnet-4-5",
-        "claude-sonnet-4-6"
+        "claude-sonnet-5-5"
       ]
     },
     "deep": {
       "model": "opus",
-      "contextWindow": 200000,
+      "contextWindow": 1000000,
       "aliases": [
         "opus",
-        "claude-opus-4-5",
-        "claude-opus-4-6",
-        "claude-opus-4-7"
+        "claude-opus-5-5"
       ]
     }
   }
