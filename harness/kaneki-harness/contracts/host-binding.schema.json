@@ -10,7 +10,11 @@
   ],
   "properties": {
     "schemaVersion": {
-      "const": 1
+      "description": "1: original binding. 2: same shape; Claude preset moved to 1M-token context windows and current (5.5) model aliases.",
+      "enum": [
+        1,
+        2
+      ]
     },
     "host": {
       "type": "string",
