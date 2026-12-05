@@ -1,12 +1,13 @@
 ---
-name: haise-flow
-description: "haise series. Builds a standalone FLOW / WORKFLOW / PIPELINE / ARCHITECTURE diagram page in the archify blueprint style: swimlanes, coloured semantic node boxes with icons, gate / condition labels on orthogonal arrows, dashed loops and optional steps, legend, info cards below, plus the interactive shell (light/dark, visual-style switch, present mode, export PNG/SVG, node passport, search, route probe). One offline HTML generated from a JSON spec (<name>.flow.json kept next to it), so updates edit only the spec. USE THIS INSTEAD OF THE ARTIFACT SKILLS / mermaid pages whenever the deliverable is a diagram page of steps, gates, services, layers or data flow; use haise-doc for prose documents. Flags: --out <file.html> (REQUIRED — stops without it), --lang en|vi (default en), --from <notes/file/code path>, --title \"...\", --open. Triggers: \"/haise-flow\", \"vẽ flow\", \"vẽ sơ đồ kiến trúc\", \"workflow diagram\", \"architecture diagram\", \"flow như wms-ticket-workflow\", \"archify style\", \"sơ đồ step và gate\"."
-argument-hint: "[subject] --out <file.html> [--lang en|vi] [--from <path>] [--title \"...\"] [--open]"
+name: kaneki-graph
+description: "kaneki series (formerly haise-flow). Builds a NODE-AND-RELATIONSHIP diagram page in the archify blueprint style: the nodes of a system or process (services, components, layers, actors, steps, data stores) and how they connect and interact — architecture, workflows / pipelines with gates, service and component interactions, request and data flow. Swimlanes, coloured semantic node boxes with icons, labelled orthogonal arrows (gate, condition, payload, protocol), dashed loops and optional steps, legend, info cards below, plus the interactive shell (light/dark, visual-style switch, present mode, export PNG/SVG, node passport, search, route probe). One offline HTML generated from a JSON spec (<name>.flow.json kept next to it), so updates edit only the spec. USE THIS INSTEAD OF THE ARTIFACT SKILLS / mermaid pages whenever the deliverable is a page of nodes and their relationships or interactions; use kaneki-doc for prose documents. Not for ERD / data models, UML sequence, use-case, class or state diagrams. Every page is filed in the project's kaneki library (made at <project>/docs on first use) and listed on its hub page, so no output path is needed. Flags: --out <file.html> (optional override), --kind <k>, --series <id>, --supersedes <page-id>, --lang en|vi (default en), --from <notes/file/code path>, --title \"...\", --open. Triggers: \"/kaneki-graph\", \"/haise-flow\" (old name), \"node diagram\", \"interaction map\", \"vẽ flow\", \"vẽ sơ đồ kiến trúc\", \"workflow diagram\", \"architecture diagram\", \"flow như wms-ticket-workflow\", \"archify style\", \"sơ đồ step và gate\"."
+argument-hint: "[subject] [--out <file.html>] [--kind <k>] [--series <id>] [--supersedes <id>] [--lang en|vi] [--from <path>] [--title \"...\"] [--open]"
 ---
 
-# haise-flow
+# kaneki-graph
 
-Produce a flow or architecture page as a single offline HTML file, in the style of
+Produce a node-and-relationship page (architecture, workflow, interactions
+between components) as a single offline HTML file, in the style of
 `wms-ticket-workflow-1.22.4.html`. The **shell** (archify 2.17 CSS + viewer runtime:
 toolbar, theme, style presets, present, export, passport, search, route probe) is
 fixed and comes from `assets/shell.html`. The **content** — lanes, nodes, edges,
@@ -15,39 +16,54 @@ Never hand-write or hand-edit the SVG; change the spec and rebuild.
 
 `SKILL_DIR` below = the directory containing this SKILL.md, resolved at run time.
 Scripts need only Python 3.8+ standard library; `render_check.py` also needs a
-local Chrome or Edge.
+local Chrome or Edge. `LIB` = `python "SKILL_DIR/../kaneki-library/scripts/library.py"`
+(the kaneki-library skill beside this one); if it is missing, skip every library
+step; `--out` is then required.
 
 ## Precedence
 
-For any request whose deliverable is a diagram page (workflow, pipeline, steps and
-gates, request flow, layered / service architecture, data flow), use this skill
+For any request whose deliverable is a page of nodes and their relationships or
+interactions (workflow, pipeline, steps and gates, request flow, layered /
+service architecture, component interactions, data flow), use this skill
 instead of the Artifact tool, `artifact-design`, `artifact-diagramming`,
 quickstart, or a mermaid HTML page. A prose document that merely contains a
-diagram is `haise-doc`'s job. Publish online only if the user explicitly asks,
-after the HTML exists.
+diagram is `kaneki-doc`'s job. ERD / data models, UML sequence, use-case, class
+and state diagrams are not this skill's job either: their notation is not
+lanes and boxes. Publish online only if the user explicitly asks, after the
+HTML exists.
 
 ## Flags
 
 | Flag | Default | Meaning |
 |---|---|---|
-| `--out <path>` | **required** | Output `.html`. The spec is written beside it as `<stem>.flow.json`. |
+| `--out <path>` | the library decides | Override the path. The spec is written beside the page as `<stem>.flow.json`. |
+| `--kind <k>` | `eng` | Library kind (`learn`, `research`, `eng`, `fde`, `analysis`, `reference`). |
+| `--series <id>` | — | Put the page in a library reading path. |
+| `--supersedes <id>` | — | The library page this diagram replaces (e.g. the diagram of the previous version). |
 | `--lang en\|vi` | `en` | Language of every string you write (title, lanes, labels, cards) and of the default legend. Anything else → stop and say only `en`, `vi` are supported. |
 | `--from <path>` | — | Source to diagram: notes, a doc, a skill / code directory, an existing diagram (mermaid, archify JSON, image description). Without it, diagram what this conversation established. |
 | `--title "<t>"` | derived | Page title: a name ("Order API — Request Architecture"), not a sentence. |
 | `--open` | off | Open the page when done (Windows `start "" "<path>"`, macOS `open`, Linux `xdg-open`). |
 
-### Output path gate (blocking)
+### Where the page goes
 
-Before reading any source: `--out` missing/empty or not ending in `.html` → stop,
-reply only with a one-line note that the output path is required plus the usage
-line `/haise-flow [subject] --out <file.html> [--lang en|vi] [--from <path>]`, and
-end the turn. Relative paths resolve against the cwd; report the absolute path. An
-existing file not created by this skill in this conversation → ask before
-overwriting (the build refuses without `--force`).
+The library decides. Without `--out`, once the title is known run
+`LIB place --title "<title>" --kind <k> --type graph [--series <id>] --lang <en|vi>`
+and use its `path` (the spec goes beside it). When `created_library` is `true`,
+the project had no library and one was made at `root` (`<project>/docs`): say so
+in the report (rename with `LIB config --name "…"`; offer `/kaneki-library organize`
+when `pages_outside_library` > 0). If `place` refuses (home folder, no project),
+ask which project folder to use. A given `--out` is used as is (relative → cwd;
+report the absolute path); outside every library the page is standalone, say so.
+An existing file not created by this skill in this conversation → ask before
+overwriting (the build refuses without `--force`). kaneki-library not installed →
+`--out` is required: without it, reply with the usage line
+`/kaneki-graph [subject] --out <file.html> [--lang en|vi] [--from <path>]` and stop.
 
 ## Workflow
 
-0. **Gate** — as above.
+0. **Check the flags** (`--lang`; a given `--out` ends in `.html`). The path is
+   settled once the title is known ("Where the page goes").
 
 1. **Collect the facts.** From `--from` and / or the conversation: the steps or
    components, their real names, who / what performs each, what each arrow
@@ -92,10 +108,16 @@ overwriting (the build refuses without `--force`).
    not clipped, dark mode readable, every lane's story readable without the
    tooltips. Iterate steps 4–6 until clean.
 
+6b. **Register** (skip only when a `--out` override put the page outside every
+   library — `LIB where --from "<out>"` exits 2):
+   `LIB add "<out>" --kind <k> --summary "<what the diagram shows, one line>" [--series <id>] [--supersedes <old-id>]`,
+   then `LIB check`. The spec and visual-check images travel with the page
+   when it is moved with `LIB move`.
+
 7. **Report** in the output language: the absolute HTML path and spec path, one
    line on what the diagram shows, counts (lanes / nodes / edges / cards), what was
    grouped or left out, facts left unverified, and source disagreements found.
-   With `--open`, open the page.
+   In a library, add the hub page path and the page id. With `--open`, open the page.
 
 ## Updating
 
@@ -103,7 +125,9 @@ Edit the `.flow.json`, rebuild with `--force`, re-run `render_check.py`, and tel
 the user to reload the page. Keep node ids stable so deep links (`#node-<id>`)
 keep working. To refresh a diagram for a new version of the subject, re-verify
 every node against the new source (step 2) rather than editing labels in place,
-and write it to a new versioned file when the old one should stay as history.
+and write it to a new versioned file when the old one should stay as history
+(in a library: register the new page with `--supersedes <old-id>`). In a library,
+run `LIB sync` after a rebuild, and move or rename pages only with `LIB move`.
 
 ## Rules
 

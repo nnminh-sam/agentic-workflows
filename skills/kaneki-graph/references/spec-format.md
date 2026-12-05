@@ -1,4 +1,4 @@
-# haise-flow spec format and layout rules
+# kaneki-graph spec format and layout rules
 
 A page is described by one JSON file (`<name>.flow.json`, kept next to the HTML).
 `scripts/build_flow.py` turns it into the page; never hand-edit the generated HTML.

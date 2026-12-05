@@ -1,4 +1,4 @@
-# Writing guide — haise doc
+# Writing guide — kaneki doc
 
 The reader is the user: a developer who wants the **point first**, then a
 **detailed, plain-language explanation**, with **every factual claim traceable**
@@ -90,9 +90,16 @@ type numbers into `h2`/`h3`. The sidebar TOC is built from top-level
 | Seen directly in the cited source (code read, spec text, query output, repro) | VERIFIED | CHẮC CHẮN | `<span class="tag sure">VERIFIED</span>` |
 | Reasoned from evidence, not confirmed end-to-end | INFERRED | SUY RA | `<span class="tag infer">INFERRED</span>` |
 | Unresolved; needs someone's answer | OPEN | OPEN | `<span class="tag open">OPEN</span>` |
+| Evidence found but an independent review could not confirm it (pages built from a kaneki-research run) | NOT CONFIRMED | CHƯA XÁC NHẬN | `<span class="tag open">NOT CONFIRMED</span>` |
 
 Rule: a claim with a citation and no tag is read as VERIFIED. Every INFERRED
 claim states in a short clause *why* it is inferred (what was not checked).
+
+Pages built from a kaneki-research run follow its synthesis rules
+(`kaneki-research/references/evidence-rules.md` §5): every factual statement
+cites its claim (`data-claim`), every unconfirmed or disputed claim carries
+NOT CONFIRMED in the same paragraph / list item and is listed again in
+`<section id="not-confirmed">`, and `research.py check-doc` must pass.
 
 ## 4. Citations (whenever a claim rests on a source)
 

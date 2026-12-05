@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Embed local images into a haise doc as data URIs, at full resolution.
+"""Embed local images into a kaneki doc as data URIs, at full resolution.
 
 Write image tags in the doc with a placeholder source:
     <img alt="Dashboard" src="@@shots/dashboard.png@@">
