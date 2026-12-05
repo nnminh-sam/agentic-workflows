@@ -471,6 +471,22 @@
               "type": "string",
               "description": "Repository whose worktree runs the app (default: the first)."
             },
+            "byRepo": {
+              "type": "object",
+              "description": "Per-repository overrides, by repository id. A ticket that does not touch `repo` but touches a repo listed here gets that entry laid over this block (a key replaces the value here, null removes it, e.g. \"database\": null for a repo without one).",
+              "additionalProperties": {
+                "type": "object",
+                "properties": {
+                  "envFile": {"type": ["string", "null"]},
+                  "database": {"type": ["object", "null"]},
+                  "migrate": {"type": ["string", "null"]},
+                  "seed": {"type": ["string", "null"]},
+                  "server": {"type": ["object", "null"]},
+                  "env": {"type": ["object", "null"]}
+                },
+                "additionalProperties": false
+              }
+            },
             "envFile": {
               "type": "string",
               "description": "Reusable env file with the fixed test account (relative to the project folder). Never printed."

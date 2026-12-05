@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Move an existing haise doc onto the current shell (assets/template.html).
+"""Move an existing kaneki doc onto the current shell (assets/template.html).
 
 Replaces only the shell blocks (#haise-shell-css, #haise-shell-js), the
 data-haise-version attribute and the topbar/sidebar markup between <body> and
@@ -31,7 +31,7 @@ def main() -> int:
     text = path.read_text(encoding="utf-8")
     tpl = TEMPLATE.read_text(encoding="utf-8")
     if 'data-haise="doc"' not in text:
-        print("ERROR: not a haise doc (no data-haise marker)", file=sys.stderr)
+        print("ERROR: not a kaneki doc (no data-haise marker)", file=sys.stderr)
         return 1
 
     for kind, ident in (("style", "haise-shell-css"), ("script", "haise-shell-js")):

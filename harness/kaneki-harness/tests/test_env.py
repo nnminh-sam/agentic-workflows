@@ -138,5 +138,44 @@ class EnvTests(Base):
         self.assertEqual(res["repos"][0]["blocked"], "install failed")
 
 
+class EvidenceByRepoTests(unittest.TestCase):
+    """environment.evidence.byRepo: a per-repository override picked by the repos the ticket touches."""
+
+    BASE = {"repo": "app", "envFile": "x.env", "database": {"container": "pg"}, "migrate": "m", "seed": "s",
+            "server": {"command": "dev -p {port}", "port": 3100}, "env": {"A": "1"},
+            "byRepo": {"pm": {"database": None, "migrate": None, "seed": None, "envFile": None,
+                              "server": {"command": "next dev -p {port}", "port": 3101}}}}
+
+    def cfg(self, *ids: str):
+        return E.config({"environment": {"evidence": self.BASE}}, {"repositories": [{"id": i} for i in ids]})
+
+    def test_base_block_when_the_ticket_touches_its_repo(self) -> None:
+        for ids in (("app",), ("app", "pm"), ("pm", "app")):
+            c = self.cfg(*ids)
+            self.assertEqual(c["repo"], "app")
+            self.assertEqual(c["database"], {"container": "pg"})
+            self.assertNotIn("byRepo", c)
+
+    def test_override_for_a_ticket_on_another_repo(self) -> None:
+        c = self.cfg("pm")
+        self.assertEqual(c["repo"], "pm")
+        self.assertEqual(c["server"]["port"], 3101)
+        for gone in ("database", "migrate", "seed", "envFile"):
+            self.assertNotIn(gone, c)
+        self.assertEqual(c["env"], {"A": "1"})                # kept from the base block
+        self.assertNotIn("byRepo", c)
+
+    def test_unlisted_repo_and_no_context_keep_the_base_block(self) -> None:
+        self.assertEqual(self.cfg("other")["repo"], "app")
+        self.assertEqual(E.config({"environment": {"evidence": self.BASE}})["repo"], "app")
+        self.assertIsNone(E.config({}))
+
+    def test_schema_accepts_by_repo_and_refuses_unknown_keys(self) -> None:
+        from harness import schema
+        sub = schema.load_contract("project-profile.schema.json")["properties"]["environment"]["properties"]["evidence"]
+        self.assertEqual(schema._errors(self.BASE, sub, "evidence"), [])
+        bad = {**self.BASE, "byRepo": {"pm": {"port": 1}}}
+        self.assertTrue(schema._errors(bad, sub, "evidence"))
+
 if __name__ == "__main__":
     unittest.main()

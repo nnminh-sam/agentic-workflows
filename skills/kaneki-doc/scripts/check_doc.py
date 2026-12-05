@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate a haise doc against the skill's contract.
+"""Validate a kaneki doc against the skill's contract.
 
 The outline is free: only structure that every doc shares is enforced (shell,
 language, filled tokens, unique ids, citations that resolve, offline-only).
@@ -145,7 +145,7 @@ def main() -> int:
     tpl = TEMPLATE.read_text(encoding="utf-8")
     errors, warns = [], []
 
-    # shell integrity (consistency across all haise docs)
+    # shell integrity (consistency across all kaneki docs)
     if 'data-haise="doc"' not in text:
         errors.append('missing data-haise="doc" marker: doc was not scaffolded from the template')
     for kind, ident in (("style", "haise-shell-css"), ("script", "haise-shell-js")):

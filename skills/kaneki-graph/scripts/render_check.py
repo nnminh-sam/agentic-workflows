@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""haise-flow: screenshot a built page in light and dark with headless Chrome / Edge
+"""kaneki-graph: screenshot a built page in light and dark with headless Chrome / Edge
 and report JavaScript console errors.
 
 usage: render_check.py <page.html> [--width 2048] [--height 1800] [--out-dir DIR] [--browser PATH]
@@ -18,7 +18,8 @@ import tempfile
 from pathlib import Path
 
 CANDIDATES = [
-    os.environ.get("HAISE_BROWSER", ""),
+    os.environ.get("KANEKI_BROWSER", ""),
+    os.environ.get("HAISE_BROWSER", ""),  # old name, still honoured
     r"C:\Program Files\Google\Chrome\Application\chrome.exe",
     r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
     r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
@@ -59,13 +60,13 @@ def main(argv=None):
         return 2
     browser = find_browser(a.browser)
     if not browser:
-        print("ERROR: no Chrome/Edge found; set HAISE_BROWSER or pass --browser", file=sys.stderr)
+        print("ERROR: no Chrome/Edge found; set KANEKI_BROWSER or pass --browser", file=sys.stderr)
         return 2
     out_dir = Path(a.out_dir).resolve() if a.out_dir else page.parent
     out_dir.mkdir(parents=True, exist_ok=True)
     url = page.as_uri()
     rc = 0
-    with tempfile.TemporaryDirectory(prefix="haise-flow-") as prof:
+    with tempfile.TemporaryDirectory(prefix="kaneki-graph-") as prof:
         base = ["--headless=new", "--disable-gpu", "--hide-scrollbars", "--no-first-run",
                 f"--user-data-dir={prof}", "--virtual-time-budget=15000"]
         for theme in ("light", "dark"):

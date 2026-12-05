@@ -288,6 +288,35 @@ zoom because they are vectors; raster images are only as sharp as the file you e
   `style="border:1px solid var(--line);border-radius:8px"`; `max-width:100%` is already in the shell.
 - To opt one element out of zooming (a tiny icon, a decorative mark), add `data-nozoom` to it or a parent.
 
+## Research claims (pages built from a kaneki-research run)
+
+```html
+<!-- confirmed claim: cite it; data-claim names the claim id from brief.json -->
+<p><code>cargo new</code> creates <code>src/main.rs</code> with a hello-world program.
+  <a class="cite" href="#src-2" data-claim="C-0004">S2</a></p>
+
+<!-- unconfirmed / disputed claim: the label and the reason sit in the SAME paragraph or list item -->
+<p>Edition 2024 is the default for new projects since Rust 1.85.
+  <a class="cite" href="#src-5" data-claim="C-0009">S5</a>
+  <span class="tag open">NOT CONFIRMED</span> only one secondary source; the 1.85 release notes would settle it.</p>
+
+<!-- disputed: both sides, each with its source -->
+<li>Source A says X <a class="cite" href="#src-3" data-claim="C-0011">S3</a>, source B says Y
+  <a class="cite" href="#src-7">S7</a>. <span class="tag open">NOT CONFIRMED</span> sources disagree.</li>
+
+<!-- every unconfirmed / disputed claim the page uses, listed again (vi heading: "Chưa xác nhận") -->
+<section id="not-confirmed">
+  <h2>Not confirmed yet</h2>
+  <ul>
+    <li data-claim="C-0009"><strong>Edition 2024 default since 1.85.</strong> Why: one secondary source.
+      What would settle it: the official 1.85 release notes.</li>
+  </ul>
+</section>
+```
+
+Put `#not-confirmed` before Open questions and Sources. A refuted or
+superseded claim is never cited; `research.py check-doc` fails the page if it is.
+
 ## Source entry
 
 ```html
