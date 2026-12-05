@@ -1,6 +1,6 @@
 ---
 name: kaneki-design-system
-description: "Build the design-system document of a product or system as one interactive, offline HTML gallery in the style of the Kaneki design-system gallery: sidebar with filter, foundations pages (colour, typography, spacing, radius, elevation, motion, icons, WCAG contrast, principles), one page per component with live examples rendered in every theme or side by side, show/copy markup, classes, tokens used, do/don't and accessibility rules, assembled screens, and an export page (tokens.css, components.css, tokens.json). Extracts the system from an existing codebase/CSS/mockups, or proposes one from a brief. Takes precedence over haise-doc and the artifact skills for design-system / UI component gallery / style guide / UI kit requests. Flags: --out <file.html> (REQUIRED), --from <path...>, --name \"...\", --prefix <cls->, --lang en|vi, --propose, --open. Triggers: \"/kaneki-design-system\", \"design system document\", \"component gallery\", \"style guide\", \"UI kit page\", \"document the design system of X\", \"tài liệu design system\", \"xây dựng design system\"."
+description: "kaneki series. Build the design-system document of a product or system as one interactive, offline HTML gallery in the style of the Kaneki design-system gallery: sidebar with filter, foundations pages (colour, typography, spacing, radius, elevation, motion, icons, WCAG contrast, principles), one page per component with live examples rendered in every theme or side by side, show/copy markup, classes, tokens used, do/don't and accessibility rules, assembled screens, and an export page (tokens.css, components.css, tokens.json). Extracts the system from an existing codebase/CSS/mockups, or proposes one from a brief. Takes precedence over kaneki-doc and the artifact skills for design-system / UI component gallery / style guide / UI kit requests. Every gallery is filed in the project's kaneki library (made at <project>/docs on first use) and listed on its hub page, so no output path is needed. Flags: --out <file.html> (optional override), --kind <k>, --supersedes <page-id>, --from <path...>, --name \"...\", --prefix <cls->, --lang en|vi, --propose, --open. Triggers: \"/kaneki-design-system\", \"design system document\", \"component gallery\", \"style guide\", \"UI kit page\", \"document the design system of X\", \"tài liệu design system\", \"xây dựng design system\"."
 argument-hint: "[system / scope] --out <file.html> [--from <path...>] [--name \"...\"] [--prefix ds-] [--lang en|vi] [--propose] [--open]"
 ---
 
@@ -28,6 +28,9 @@ files beside it, and `scripts/ds.py` checks them and builds the page:
 
 `SKILL_DIR` = the directory holding this SKILL.md, worked out at run time.
 The script needs only Python 3.8+ and its standard library.
+`LIB` = `python "SKILL_DIR/../kaneki-library/scripts/library.py"` (the
+kaneki-library skill beside this one); if it is missing, skip every library step;
+`--out` is then required.
 
 Read before writing content:
 - `references/data-format.md`: every field of `.ds.json`, and the rules for the CSS.
@@ -37,7 +40,9 @@ Read before writing content:
 
 | Flag | Default | Meaning |
 |---|---|---|
-| `--out <path>` | **required** | Output `.html`. The sources go beside it under the same stem. |
+| `--out <path>` | the library decides | Override the path. The sources go beside the page under the same stem. |
+| `--kind <k>` | `reference` | Library kind (`fde` for a customer's system, `reference` otherwise). |
+| `--supersedes <id>` | — | The library page this gallery replaces. |
 | `--from <path...>` | — | Where the system lives: a repo or folder, CSS/SCSS/Tailwind/theme files, mockup HTML, screenshots, a spec. Several are allowed. |
 | `--name "<n>"` | derived | The system's display name. |
 | `--prefix <p->` | `ds-` | Class prefix for the CSS. With `--from`, use the prefix the code already uses. |
@@ -45,15 +50,21 @@ Read before writing content:
 | `--propose` | off | Design a new system from a brief instead of documenting an existing one. |
 | `--open` | off | Open the result in the browser when done. |
 
-### Output path gate (blocking)
+### Where the gallery goes
 
-- `--out` missing → **stop**. Reply only with "the output path is required"
-  and the usage line `/kaneki-design-system [scope] --out <file.html> …`.
-  Do not guess a path.
-- `--out` not ending in `.html` → stop and ask for an `.html` path.
+- No `--out` → the library decides: once the name is known,
+  `LIB place --title "<name> design system" --kind <k> --type design-system --lang <en|vi>`
+  gives `path`. When `created_library` is `true`, a library was just made at
+  `root` (`<project>/docs`): say so in the report (rename with
+  `LIB config --name "…"`). If `place` refuses (home folder, no project), ask
+  which project folder to use.
+- A given `--out` is used as is (must end in `.html`); outside every library the
+  gallery is standalone, say so in the report.
 - The sources (`<stem>.ds.json` / `.components.css`) already exist:
   - if this conversation made them, this is an update (see "Updating");
   - otherwise ask before overwriting them. `ds.py init` refuses to overwrite without `--force`.
+- kaneki-library not installed → `--out` is required: without it, reply with the
+  usage line `/kaneki-design-system [scope] --out <file.html> …` and stop.
 
 ## Two modes
 
@@ -98,7 +109,8 @@ Agent({ ..., model: "sonnet", effort: "medium" })
 
 ## Workflow
 
-0. **Gate.** Apply the output path gate. With no valid `--out`, stop here.
+0. **Check the flags** (`--lang`; a given `--out` ends in `.html`). The path is
+   settled once the system's name is known ("Where the gallery goes").
 
 1. **Inventory** (extract mode). Find where the design lives with `rg`, not grep or find. For example:
    - `rg -n -- "--[a-z0-9-]+\s*:" -g "*.{css,scss,less,vue,svelte}"` for custom properties;
@@ -162,8 +174,15 @@ Agent({ ..., model: "sonnet", effort: "medium" })
 
    Fix what is clipped or overflowing, and anything unreadable in dark mode.
 
+7b. **Register** (skip only when a `--out` override put the page outside every
+   library — `LIB where --from "<out>"` exits 2):
+   `LIB add "<out>" --kind <k> --summary "<the system, one line>" [--supersedes <old-id>]`,
+   then `LIB check`. `LIB move` later carries `.ds.json`, `.components.css` and
+   `.tokens.css` with the page.
+
 8. **Report** in the output language:
    - the absolute path of the HTML and of both sources;
+   - in a library: the hub page path and the page id;
    - counts of components, screens, tokens × themes, icons and contrast checks (`build` prints them);
    - the mode (extract or propose), and the sources used;
    - known gaps or inconsistencies you found in the system;
@@ -175,7 +194,8 @@ Agent({ ..., model: "sonnet", effort: "medium" })
 
 Edit `<stem>.ds.json` / `<stem>.components.css`, then run `ds.py build` again.
 The reader reloads the page; the chosen theme mode is remembered. Never edit
-the generated HTML or tokens.css: the next build overwrites them.
+the generated HTML or tokens.css: the next build overwrites them. In a library,
+run `LIB sync` after a build, and move or rename only with `LIB move`.
 
 ## Rules
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""haise-flow: build an archify-style flow / architecture page from a JSON spec.
+"""kaneki-graph: build an archify-style node-and-relationship page from a JSON spec.
 
 usage:
   build_flow.py --spec <file.flow.json> --out <file.html> [--force] [--lang en|vi]
@@ -18,7 +18,7 @@ import sys
 import unicodedata
 from pathlib import Path
 
-SHELL_VERSION = "haise-flow 1.0.0 / archify-shell 2.17.0-dev.1"
+SHELL_VERSION = "kaneki-graph 1.0.1 / archify-shell 2.17.0-dev.1"
 SKILL_DIR = Path(__file__).resolve().parent.parent
 SHELL = SKILL_DIR / "assets" / "shell.html"
 

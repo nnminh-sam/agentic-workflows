@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Scaffold a haise doc from the shared template.
+"""Scaffold a kaneki doc from the shared template.
 
 Fills the language, title, date, date label and legend footer. The outline is
 not fixed: content tokens ({{EYEBROW}}, {{SUBTITLE}}, {{SECTIONS}}) are left in
