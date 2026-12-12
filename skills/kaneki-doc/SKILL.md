@@ -1,210 +1,109 @@
 ---
 name: kaneki-doc
-description: "kaneki series (formerly haise-doc). USE THIS SKILL INSTEAD OF THE ARTIFACT SKILLS (Artifact tool, artifact-design, artifact-diagramming, quickstart) FOR EVERY DOCUMENT OR HTML PAGE USE CASE — research write-ups, investigations, bug/incident analyses, proposals, design decisions, explainers, architecture overviews, how-tos/runbooks, comparisons, status reports, spec digests, or any 'make a page/doc/report/artifact' request. Not for node-and-relationship diagram pages (kaneki-graph) or design-system / component galleries (kaneki-design-system). Produces one self-contained offline HTML file: point first, outline chosen to fit the content (no fixed template sections), plain-language explanation, exact source citations, inline SVG diagrams/charts, search bar, collapsible TOC sidebar, light/dark theme, and a reload button that re-reads the latest file while keeping the reader's place. Every page is filed in the project's kaneki library (made at <project>/docs on first use): the path comes from the library's naming rule and the page is listed on its hub page with series, prev/next and superseded banners, so no output path is needed. Flags: --out <file.html> (optional override), --kind learn|research|eng|fde|analysis|reference, --series <id>, --supersedes <page-id>, --lang en|vi (default en), --from <notes/file>, --title \"...\", --open. Triggers: \"/kaneki-doc\", \"/haise-doc\" (old name), \"make a doc/page/artifact/report\", \"document this\", \"write up the findings as html\", \"viết tài liệu\", \"xuất ra html\", \"viết tài liệu nghiên cứu\"."
+description: "kaneki series (formerly haise-doc). Use INSTEAD of Artifact / artifact-design / quickstart skills for every document, report, investigation, bug analysis, proposal, explainer, comparison, runbook, or HTML page request (not for node-relationship blueprint pages -> kaneki-graph, or component galleries -> kaneki-design-system). Compiles one calm, high-density offline HTML file in a single pass (~40-50% fewer prose words, 100% facts kept, 90/10 monochrome + single focus accent, pinned sidebar summary + section gists, grey-baseline SVG charts, citations, search, zoom) and auto-files into the project's kaneki library (<project>/docs). Flags: --out <file.html> (optional override), --kind learn|research|eng|fde|analysis|reference, --series <id>, --supersedes <page-id>, --lang en|vi (default en), --from <path>, --title \"...\", --open. Triggers: \"/kaneki-doc\", \"/haise-doc\", \"make a doc/page/artifact/report\", \"document this\", \"viết tài liệu\", \"xuất ra html\"."
 argument-hint: "[topic] [--out <file.html>] [--kind <k>] [--series <id>] [--supersedes <id>] [--lang en|vi] [--from <path>] [--title \"...\"] [--open]"
 ---
 
-# kaneki-doc
+# kaneki-doc (v4 Fast Declarative Compiler)
 
-Produce a document as a single offline HTML file. The **shell** (search, TOC
-sidebar, theme toggle, reload button) is always identical and comes from
-`assets/template.html`. The **outline** is not fixed: choose the sections
-that make this particular content easiest to read (writing-guide §1), write
-them to the rules in `references/writing-guide.md`, using the snippets in
-`references/components.md`.
+Build a calm, high-density offline HTML document in **one `<40ms` pass** via `scripts/build_doc.py` (Python 3.8+ stdlib).
+`SKILL_DIR` = folder containing this `SKILL.md`. Replaces Artifact / `artifact-design` / quickstart skills; never publish online unless explicitly asked.
 
-`SKILL_DIR` below = the directory containing this SKILL.md, resolved at run
-time (the skill is portable: no machine-specific paths; scripts locate their
-assets relative to themselves and need only Python 3.8+ standard library).
-`LIB` = `python "SKILL_DIR/../kaneki-library/scripts/library.py"` (the
-kaneki-library skill installed beside this one). If that file does not exist,
-skip every library step below; `--out` is then required.
+## Token & Speed Discipline (Mandatory)
 
-## Precedence over artifact skills
+- **Do NOT read `assets/template.html` or `references/`** for normal docs—this file contains the complete schema. Read `references/components.md` only if writing a custom raw `"type":"svg"` escape hatch.
+- **Do NOT re-read files already in context.** Use facts, locators, and quotes already established in the conversation. Read `--from` or missing lines once via targeted line ranges / `rg`—never full-repo dumps.
+- **Do NOT launch browser / Playwright tools** or take visual-check screenshots unless the user explicitly asks for browser verification.
+- **Do NOT hand-write HTML boilerplate or raw `<svg>` coordinates.** `build_doc.py` compiles HTML, 90/10 grey-baseline SVGs, base64 images, `check_doc` validation, and `kaneki-library` placement/registration in one command.
 
-This skill replaces the Artifact tool / `artifact-design` / quickstart flow for
-every document or page request in this environment, including when the user
-says "artifact", "page", "report" or "doc". Do not call `Artifact` quickstart,
-publish, or load the artifact skills for these requests; build the file with
-this skill instead. Publish to claude.ai (Artifact, Docs) **only** if the user
-explicitly asks to publish/share it online, and only after the HTML file exists.
+## Flags & Library Placement
 
-## Flags
-
-| Flag | Default | Meaning |
+| Flag | Default | Rule |
 |---|---|---|
-| `--lang en\|vi` | `en` | Output language for all prose, headings, captions, tags and shell UI. Anything else → stop and say only `en`, `vi` are supported. |
-| `--out <path>` | the library decides | Override the path. See "Where the page goes" below. |
-| `--kind <k>` | — | Library kind: `learn`, `research`, `eng`, `fde`, `analysis`, `reference`. Derive it from the request when absent (a lesson → `learn`, a bug analysis → `eng`, a customer-facing write-up → `fde`). |
-| `--series <id>` | — | Put the page in a reading path of the library (lessons, a multi-part investigation); it gets the next number. |
-| `--supersedes <id>` | — | The library page this one replaces; that page gets a "superseded" banner pointing here. |
-| `--from <path>` | — | Notes / markdown / earlier output to document. Without it, document what was done or discussed in this conversation. Both may be combined. A kaneki-research `brief.json` makes this a research page: write only from it and follow kaneki-research's synthesis rules (writing-guide §3). For new research, use `/kaneki-research` instead of this skill. |
-| `--title "<t>"` | derived | Document title. Derive from the subject or answer if absent (not "Research on …"). |
-| `--open` | off | Open the result in the default browser when done (Windows `start "" "<path>"`, macOS `open "<path>"`, Linux `xdg-open "<path>"`). |
+| `--out <path>` | library decides | Omitted → `build_doc.py` auto-places in `<project>/docs` via `kaneki-library` (creates `<project>/docs` on first use). Given → must end in `.html`. If `kaneki-library` is not installed beside this skill, `--out` is required (stop and ask if missing). Existing file not created in this chat → ask before `--force`. |
+| `--kind <k>` | derived | `learn`, `research`, `eng`, `fde`, `analysis`, `reference`. Derive from topic when omitted. |
+| `--series <id>` | — | Adds page to a numbered library reading path (keep each page ≤ ~25 min / 5,000 words). |
+| `--supersedes <id>` | — | Marks an older library page superseded with a banner linking here (confirm with user if not named). |
+| `--lang en\|vi` | `en` | Output language for all prose, headings, gists, captions, and UI. Other values → stop (`en` or `vi` only). |
+| `--from <path>` | — | Input notes/file (combines with chat context). A `kaneki-research` `brief.json` makes this a research synthesis page (write only from reviewed claims; run `research.py check-doc` after). For new multi-agent research, use `/kaneki-research`. |
+| `--title "<t>"` | derived | Concrete subject/answer title (never `"Research on …"`). |
+| `--open` | off | Open finished `.html` (`open` macOS, `start ""` Win, `xdg-open` Linux). |
 
-Free text before the flags = the topic / question / purpose of the document.
+## Three Writing & Visual Laws
 
-### Where the page goes
+1. **Minimal Words, 100% Information:** Cut conversational filler by ~40–50%; keep **100% of numbers, units, identifiers, commands, thresholds, trade-offs, and sources**. Paragraphs ≤ 2 sentences (`≤ 55` words); bullets ≤ 20 words (`**Lead noun:** fact → action`); tables for ≥ 3 items × ≥ 2 attributes; never repeat chart/table data in paragraphs; no custom symbol legends.
+2. **Working-Memory Anchors:** When `sections >= 3`, set `"pin_summary"` (2–4 short lines, auto-pinned above sidebar TOC) and `"gist"` (`3–6` words) + `"point"` (1 sentence) on every section so §1 stays visible while reading §4–§6.
+3. **90/10 Color Restraint:** ~90% stays monochrome (`default`/`panel`/`paused`). Use `"focus"` (`==…==` / blue) **only** on the winning choice or active leverage items; use `"risk"` (`!!…!!` / red) **only** on real defects, failure traps, or `[OPEN]` / `[NOT CONFIRMED]` items.
 
-The library decides; there is no output path to ask for.
+## Fast One-Pass Execution
 
-- **Default (no `--out`).** Once the title is known (workflow step 3), run
-  ```
-  LIB place --title "<title>" --kind <k> [--series <id>] --lang <en|vi>
-  ```
-  It finds the project's library (from the current folder up to the project
-  root, looking in each folder and its `docs/`) and prints JSON; use `path` as
-  `<out>`. When `created_library` is `true` the project had none: one was made
-  at `root` (`<project>/docs`, named `library_name`). Say so in the report,
-  with how to rename it (`LIB config --name "…"`) and, when
-  `pages_outside_library` > 0, offer `/kaneki-library organize` for the pages
-  that already exist. If `place` refuses (the current folder is the home
-  folder or not inside a project), ask the user which project folder to use.
-- **`--out <file.html>` given.** Use it as is (relative → current folder; it must
-  end in `.html`, otherwise ask for an `.html` path). Inside a library the page
-  is still registered; outside one it is a standalone page that no hub lists:
-  say so in the report.
-- **File already exists** at the path → if this conversation created it with
-  this skill, it is an update: edit it in place (see "Updating"). Otherwise stop
-  and ask whether to overwrite; never overwrite silently (`new_doc.py` refuses
-  without `--force`). `place` never returns an existing path.
-- **kaneki-library not installed** (`LIB` missing) → `--out` is required: without
-  it, reply only with a short message saying the output path is required plus
-  the usage line `/kaneki-doc [topic] --out <file.html> [--lang en|vi] …`, and
-  end the turn.
-
-## Workflow
-
-0. **Check the flags.** `--lang` must be `en` or `vi`; a given `--out` must end
-   in `.html`. The path itself is settled in step 3 ("Where the page goes").
-
-1. **Collect the material.** Gather conclusions, evidence, decisions and sources
-   from the conversation and/or `--from`. If there is nothing to document
-   (empty conversation, no `--from`), ask what to document — do not invent content.
-   This skill documents; it does not widen the work. Small gap-filling
-   (re-opening a file to get the exact lines/quote) is expected; new
-   investigations are not — list them as open questions instead.
-
-2. **Re-verify every source you will cite.** Reopen each file / spec / ticket /
-   query output and copy the exact locator (path:line, sheet+row, URL,
-   commit) and a verbatim quote. Drop or downgrade (`INFERRED`) anything you
-   cannot reopen. Record commit hashes / versions / dates as they are now.
-
-3. **Choose the outline** (writing-guide §1). Identify the situation (research,
-   bug analysis, proposal, explainer, how-to, comparison, status, spec digest,
-   or other), start from its typical order, then cut, merge and reorder until
-   every section answers one question the reader actually has. The first
-   section always gives the point. Write the outline (id · heading · one-line
-   point) in your head or scratchpad before writing HTML. Decide the visuals per
-   section with writing-guide §6 — a figure wherever a structure, flow, state
-   change, comparison or quantity is explained.
-   Inside a library, size the doc for one reading session (about 25 minutes,
-   5,000 words at most): a bigger subject becomes a series of pages
-   (`--series`), one per session, each with its own point. Without `--out`,
-   run `LIB place` now to get the path.
-
-4. **Scaffold** (never hand-write the shell):
+1. **Compile, validate & register in one shot:**
+   ```bash
+   python3 "SKILL_DIR/scripts/build_doc.py" [--out "<out.html>"] [--kind <k>] [--series <id>] [--supersedes <old>] [--force] [--base "<img_dir>"] --spec - <<'EOF'
+   { ... JSON spec ... }
+   EOF
    ```
-   python "SKILL_DIR/scripts/new_doc.py" --out "<out>" --title "<title>" --lang <en|vi>
-   ```
-   This fills language, title, date and the legend footer.
+   *(Or write a temp spec file and pass `--spec <tmp.json> --rm-spec`.)*
+   If `--from` was a `kaneki-research` `brief.json`, also run `python3 "SKILL_DIR/../kaneki-research/scripts/research.py" check-doc "<out>"`.
+2. **Report concisely** (output language): absolute `.html` path (plus library hub path, page id, and series position if in a library; mention if a new `<project>/docs` library was created), 1–2 sentence takeaway, section list, counts, any `INFERRED`/`OPEN`/`NOT CONFIRMED` items, and remind the user `⟳` reloads edits in place.
+   *(For tiny edits to an existing `.html`, edit inside `DOCUMENT CONTENT START/END` — keeping any `<!-- kaneki-library:nav ... -->` block untouched — then run `check_doc.py` and `library.py sync`.)*
 
-5. **Write the content** between the `DOCUMENT CONTENT START/END` markers only,
-   using Edit/Write. Replace `{{EYEBROW}}`, `{{SUBTITLE}}` and `{{SECTIONS}}`
-   (with your sections), add the meta chips you need, and trim the footer
-   legend to what the doc uses (drop the tag legend if no tags, the keyword note
-   if nothing was translated). Follow:
-   - writing-guide §2 reading style, §3 confidence tags, §4 citations,
-     §5 foreign keywords (`<strong class="kw">term</strong> <span class="orig" lang="ja">(原語)</span>`), §6 visuals;
-   - components.md for markup; SVGs use only `var(--…)` colours and unique marker ids;
-   - no `<style>`, no external scripts/images/fonts, no edits to the shell CSS/JS.
-   Large docs: write section by section (several Edits) rather than one huge Write.
+## Inline Micro-Markdown (Inside Any Text/Cell/Caption String)
 
-   - images (screenshots, photos): get the largest original (≥ 1200 px wide,
-     never downscale), write `<img alt="…" src="@@relative/path.png@@">` and run
-     `python "SKILL_DIR/scripts/embed_images.py" "<out>" --base <images dir>`.
-     Every figure image and diagram is zoomable in the page (click → full-screen
-     viewer); components.md "Images" has the details.
+- `` `id` `` → `<code>` · `**bold**` · `*italic*` · `==key target==` (blue focus) · `!!defect/trap!!` (red risk)
+- `[S1]` or `[S1,S2]` → `<a class="cite" href="#src-1">S1</a>…`
+- `[C-0001]` or `[C-0001,C-0002]` → `<span data-claim="…"></span>` (for `kaneki-research` brief claims)
+- `[VERIFIED]`, `[INFERRED: short reason]`, `[OPEN]`, `[NOT CONFIRMED]` (or `CHẮC CHẮN` / `SUY RA: …` / `CHƯA XÁC NHẬN`) → confidence tags
+- `[[translated term|ja:原語]]` → bold translated keyword + `(原語)` (add `"glossary": [["term","原語","meaning"]]` when used)
 
-6. **Validate** and fix until there are 0 errors; resolve warnings unless there is
-   a stated reason:
-   ```
-   python "SKILL_DIR/scripts/check_doc.py" "<out>"
-   ```
-   It checks: shell unchanged vs template, `lang`, no leftover tokens, at least
-   one section, unique ids, every citation resolves and sources are last, no
-   external resources, untranslated CJK outside code/.orig/glossary/sources,
-   keyword pattern, figure captions, missing figures (warning).
-   A page written from a kaneki-research brief must also pass
-   `python "SKILL_DIR/../kaneki-research/scripts/research.py" check-doc "<out>"`.
+## JSON Spec Schema
 
-6b. **Register** (skip only when a `--out` override put the page outside every
-   library — `LIB where --from "<out>"` exits 2):
-   ```
-   LIB add "<out>" --kind <k> --summary "<the point, one line>" [--series <id>] [--supersedes <old-id>]
-   LIB check
-   ```
-   This adds the navigation bar to the doc and rebuilds the hub page. Fix any
-   error `check` reports; a broken link it lists is usually a link you wrote.
-   If the doc replaces an older library page on the same subject that the
-   user did not name, ask before passing `--supersedes`.
+```json
+{
+  "lang": "en",
+  "title": "Concrete Title",
+  "kind": "eng",
+  "summary": "One-line point for the library hub.",
+  "date": "2026-12-12",
+  "eyebrow": "Proposal · Architecture",
+  "subtitle": "One-sentence scope & outcome.",
+  "meta": [["Scope", "repo@abc123"], ["Budget", "8.5h/wk"]],
+  "pin_label": "Core Rule",
+  "pin_summary": ["**Work:** 36.25h + ==3.75h R&D==", "**After-hours:** ==8.5h/wk cap=="],
+  "sections": [
+    {
+      "id": "overview",
+      "title": "Section Heading (no manual numbers)",
+      "gist": "3-6 word sidebar gist",
+      "point": "One-sentence conclusion of this section.",
+      "blocks": [ /* see Block Types below */ ]
+    }
+  ],
+  "sources": [
+    {"id": "S1", "type": "Code|Spec|Ticket|DB|Command|Log|Test|Web|Decision|Doc", "title": "Source Name", "loc": "`path/file.py:10-25` @ `a1b2c3d` · 2026-12-12", "quote": "verbatim excerpt", "translation": "optional", "note": "optional"}
+  ]
+}
+```
 
-7. **Visual check** (when the Playwright MCP tools are available): open
-   `file:///<out>` at 1280 px and 390 px wide, in light and dark
-   (toggle button `#haise-theme`), type a keyword in `#haise-q`, click
-   `#haise-reload` and confirm the scroll position is kept, and look at a
-   screenshot of the main figure. Fix overlapping SVG text, overflowing
-   tables, unreadable dark-mode colours.
+### Block Types (`sections[].blocks[]`)
 
-8. **Report** to the user in the output language: the absolute file path, the
-   point of the doc in one or two sentences, the outline you chose (section
-   headings, one line), counts (sections / figures / sources), and any claims
-   left `INFERRED`/`OPEN` or sources that could not be reopened. In a library,
-   add the hub page path, the page id, and its series position. Remind them
-   that the ⟳ button in the page reloads later edits. With `--open`, open it.
-
-## Updating an existing doc
-
-When asked to change a doc built with this skill, edit the HTML file in place
-(only inside the content markers), re-run `check_doc.py`, and tell the user to
-press ⟳ in the open page — no need to re-open the URL. The outline may change
-if the content now reads better another way. In a library, run `LIB sync`
-afterwards (reading time and updated date follow the content) and
-`LIB add "<out>" --summary "…"` if the point changed. Never move or rename a
-library page by hand: `LIB move <id> --to <path>` rewrites the links.
-
-## Rules
-
-- One document = one shell version. Shell changes are made only in
-  `assets/template.html` (bump `data-haise-version` and the version comments),
-  never per document; existing docs keep the shell they were built with, unless
-  the user asks for a newer shell feature in them: then run
-  `python "SKILL_DIR/scripts/upgrade_shell.py" "<doc>"` (content is untouched).
-- Shell v2.1.0 adds the zoom viewer for figure images and diagrams.
-- Shell v3.0.0 restyles the page in the learning-kit reader look (unboxed
-  sections divided by rules, 17 px text, brighter palette, white callouts with a
-  coloured edge and `.kind` label, step cards on a timeline, mono citation pills)
-  and adds phase colours `.p1….p6`, `.chip`, `.ex`, and the callout kinds
-  `tip / interview / example / myth / tldr`. All v2 class names still work.
-- Shell v3.1.0 adds phase focus: elements sharing `data-phase="…"` (step
-  cards, SVG groups, `.phase-key` chips) light up together on hover, and pin
-  on tap/click (components.md "Phase focus"). When a doc walks through stages
-  that appear in steps and diagrams, tag them.
-- Shell v3.1.1 lets long `.orig` text wrap (tables no longer overflow).
-- The skill was renamed from `haise-doc` to `kaneki-doc` on 2026-12-05. The
-  shell keeps its `haise-` ids (`#haise-q`, `#haise-shell-css`, …), the
-  `data-haise="doc"` marker, the `haise.theme` storage key and the
-  `haise-doc shell vX` comments: every doc built before the rename depends on
-  them, and `check_doc.py` compares the shell byte for byte. Do not rename them
-  in a doc or in the template.
-- In a library, the block between `<!-- kaneki-library:nav start … -->` and
-  `<!-- kaneki-library:nav end -->` right after `DOCUMENT CONTENT START` is
-  generated by `LIB sync`: never edit it, and keep your content after it.
-- Facts only from sources you reopened; user guesses or predictions are not
-  findings — record them as hypotheses (`OPEN`) unless the user confirmed them
-  as decisions (then cite as type `Decision` with who/when).
-- Keep identifiers verbatim (paths, table/column names, status codes, sheet
-  names) inside `<code>`; translate the meaning beside them.
-- Dates absolute (`2026-10-15`), never relative.
-- Do not publish the file anywhere (Artifact, Docs, wiki) unless the user asks;
-  it may contain customer data.
+- **Paragraph / Subheading:** `"Plain text [S1]"` or `{"type":"h3", "id":"sub1", "title":"Subheading"}`
+- **Verdict / Callout:**
+  - `{"type":"verdict", "label":"Short Answer", "text":"Point first ==key action==. [S1]"}`
+  - `{"type":"callout", "tone":"note|focus|bad", "kind":"Trap", "text":"**In one sentence:** … [S1]"}`
+- **Stats:** `{"type":"stats", "items":[{"v":"8.5h", "k":"After-hours cap", "tone":"primary"}, {"v":"0h", "k":"Paused"}]}` (`tone`: omit, `"primary"`, or `"bad"`)
+- **Lists & Steps:**
+  - `{"type":"bullets", "items":["**Lead noun:** fact → action. [S1] [VERIFIED]"]}` (or `"type":"findings"` for numbered)
+  - `{"type":"steps", "items":[{"title":"Parse CSV", "text":"…", "ex":["Input","801,40"], "tone":"default|focus|bad"}]}`
+- **Cards & Collapsible:**
+  - `{"type":"cards", "cols":2, "items":[{"title":"Chosen", "text":"…", "tone":"focus"}, {"title":"Alt", "text":"…"}]}`
+  - `{"type":"details", "summary":"Raw SQL / edge cases", "code":"SELECT …", "items":["…"]}`
+- **Table:** `{"type":"table", "caption":"Matrix [S1]", "headers":["Col1","Col2"], "num_cols":[1], "rows":[{"cells":["**Pick**","==93=="], "tone":"key"}, ["Baseline","62"]]}` (`tone`: `"key"` or `"risk"`)
+- **Image (≥1200px):** `{"type":"image", "src":"rel/shot.png", "alt":"UI view", "caption":"Takeaway [S1]"}`
+- **Built-in Grey-Baseline 90/10 SVG Charts** (always include `"caption":"Takeaway [S1]"`):
+  - **Horizontal Bars:** `{"type":"chart:bars", "title":"…", "max":100, "items":[{"label":"Base", "value":62, "display":"62"}, {"label":"Chosen", "value":93, "display":"93", "tone":"focus"}]}` *(or grouped: `{"label":"Opt D", "sub":"…", "highlight":true, "bars":[{"value":90, "display":"90 Safety", "tone":"focus"}]}`)*
+  - **Architecture / Column Flow:** `{"type":"chart:flow", "columns":[{"header":"INPUTS", "nodes":[{"id":"a", "title":"API", "sub":"REST"}]}, {"header":"CORE", "nodes":[{"id":"b", "title":"Validator", "bullets":["Schema check"], "tone":"focus"}]}], "edges":[["a","b"]]}` *(omit `edges` to auto-connect adjacent columns)*
+  - **Sequence:** `{"type":"chart:sequence", "actors":["WCS","App","DB"], "messages":[{"from":0, "to":1, "label":"1. Event"}, {"from":1, "to":2, "label":"2. Skipped", "tone":"risk", "dashed":true}]}`
+  - **Day Timeline:** `{"type":"chart:timeline", "start":"08:30", "end":"17:30", "ticks":["08:30","12:00","17:30"], "focus_end":true, "slots":[{"from":"08:30","to":"11:30","label":"Delivery"},{"from":"11:30","to":"12:00","label":"DB","sub":"30m","tone":"focus"}]}` *(optional `"curve":{"label":"Energy", "points":[["08:30",65],["10:00",90],["17:30",40]]}`)*
+  - **Multi-Horizon Gantt:** `{"type":"chart:gantt", "horizons":[{"label":"M1–3","tone":"focus"},"M4–6","M7–12"], "lanes":[{"label":"1. Certs", "spans":[{"col":0,"span":1,"text":"★ Pass CCAF","tone":"focus"},{"col":1,"span":2,"text":"Prod Ops"}]}]}` (`tone`: `"panel"`, `"focus"`, `"risk"`, `"paused"`)
+  - **7-Day Week Grid:** `{"type":"chart:week", "start":"08:30", "end":"22:00", "focus_days":[5], "ticks":["08:30","17:30",{"time":"19:45","tone":"focus"}], "blocks":[{"days":[0,4],"from":"08:30","to":"17:30","label":"Mon–Fri Work","tone":"default"},{"days":[0,0],"from":"19:45","to":"21:00","label":"CCAF 1.25h","sub":"Agents","tone":"focus"}]}`
