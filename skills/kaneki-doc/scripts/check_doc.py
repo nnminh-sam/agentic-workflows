@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Validate a kaneki doc against the skill's contract.
+"""Validate a kaneki doc against the v4 calm & high-density contract.
 
-The outline is free: only structure that every doc shares is enforced (shell,
-language, filled tokens, unique ids, citations that resolve, offline-only).
+Enforces shell integrity, language, filled tokens, unique ids, resolved
+citations, offline-only resources, and checks prose density, working-memory
+anchors (.pin-summary + data-gist), and SVG color restraint.
 
 Usage: python check_doc.py <file.html>
 Exit 0 = no errors (warnings may remain), 1 = errors, 2 = bad usage.
@@ -20,7 +21,8 @@ VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "met
 SVG_VOID = {"path", "rect", "circle", "ellipse", "line", "polyline", "polygon", "stop", "use"}
 SAFE_TAGS = {"code", "pre", "kbd", "samp", "script", "style"}
 SAFE_CLASSES = {"orig", "src-quote", "src-loc", "src-title", "no-i18n"}
-SAFE_IDS = {"glossary", "sources"}
+SAFE_IDS = {"glossary", "sources", "not-confirmed"}
+MAX_P_WORDS = 55
 
 
 class Doc(HTMLParser):
@@ -32,6 +34,10 @@ class Doc(HTMLParser):
         self.sources = []        # li ids inside ol.sources
         self.src_parts = {}      # src id -> set of part classes seen
         self.sections = []       # section ids in order
+        self.sec_has_gist = {}   # section id -> bool
+        self.has_pin_summary = False
+        self.long_paras = []     # (line, section_id, word_count, preview)
+        self.svg_hex_colors = [] # (line, attr_val)
         self.figures = 0
         self.fig_no_caption = 0
         self.figcap_no_cite = 0
@@ -40,6 +46,7 @@ class Doc(HTMLParser):
         self.lang = None
         self.in_main = False
         self._fig = None         # [has_caption, caption_has_cite, in_caption]
+        self._para = None        # [line, section_id, skip, chunks]
 
     def _ctx(self, attr):
         for _, a in reversed(self.stack):
@@ -63,8 +70,35 @@ class Doc(HTMLParser):
             self.ids.append(a["id"])
         if tag == "main" and a.get("id") == "content":
             self.in_main = True
+        if self.in_main and "pin-summary" in a["_cls"]:
+            self.has_pin_summary = True
         if tag == "section" and self.in_main and not any(t == "section" for t, _ in self.stack):
-            self.sections.append(a.get("id", ""))
+            sid = a.get("id", "")
+            self.sections.append(sid)
+            if a.get("data-gist", "").strip():
+                self.sec_has_gist[sid] = True
+            else:
+                self.sec_has_gist.setdefault(sid, False)
+        if self.in_main and "sec-point" in a["_cls"] and a.get("data-gist", "").strip():
+            sid = self._section()
+            if sid is not None:
+                self.sec_has_gist[sid] = True
+        if tag == "p" and self.in_main:
+            sec = self._section()
+            in_skip = (
+                sec in SAFE_IDS
+                or "cap" in a["_cls"]
+                or self._ctx(lambda x: bool(x["_cls"] & {"src-quote", "doc-head"})) is not None
+            )
+            line, _ = self.getpos()
+            self._para = [line, sec or "header", in_skip, []]
+        if (self.in_main and any(t == "svg" for t, _ in self.stack)) or (self.in_main and tag == "svg"):
+            for k in ("fill", "stroke", "style"):
+                val = a.get(k, "")
+                m = re.search(r"#[0-9a-fA-F]{3,8}\b", val)
+                if m:
+                    line, _ = self.getpos()
+                    self.svg_hex_colors.append((line, m.group(0)))
         if tag == "a" and "cite" in a["_cls"]:
             self.cites.append((a.get("href", ""), self._section()))
             if self._fig and self._fig[2]:
@@ -96,12 +130,19 @@ class Doc(HTMLParser):
         self.stack.append((tag, a))
 
     def handle_startendtag(self, tag, attrs):
-        # self-closing: record attributes but never push
         self.handle_starttag(tag, attrs)
         if self.stack and self.stack[-1][0] == tag and tag not in VOID and tag not in SVG_VOID:
             self.stack.pop()
 
     def handle_endtag(self, tag):
+        if tag == "p" and self._para is not None:
+            line, sec, skip, chunks = self._para
+            self._para = None
+            if not skip:
+                words = " ".join(chunks).split()
+                if len(words) > MAX_P_WORDS:
+                    preview = " ".join(words[:10]) + "…"
+                    self.long_paras.append((line, sec, len(words), preview))
         if tag == "figcaption" and self._fig:
             self._fig[2] = False
         if tag == "figure" and self._fig:
@@ -118,6 +159,8 @@ class Doc(HTMLParser):
                 break
 
     def handle_data(self, data):
+        if self._para is not None and not self._ctx(lambda a: "cite" in a["_cls"] or "tag" in a["_cls"]):
+            self._para[3].append(data)
         if not CJK.search(data):
             return
         safe = self._ctx(lambda a: a["_tag"] in SAFE_TAGS
@@ -134,18 +177,11 @@ def shell_block(text, kind, ident):
     return m.group(1) if m else None
 
 
-def main() -> int:
-    if hasattr(sys.stdout, "reconfigure"):
-        sys.stdout.reconfigure(encoding="utf-8")
-    if len(sys.argv) != 2:
-        print(__doc__)
-        return 2
-    path = pathlib.Path(sys.argv[1])
+def validate(path: pathlib.Path) -> int:
     text = path.read_text(encoding="utf-8")
     tpl = TEMPLATE.read_text(encoding="utf-8")
     errors, warns = [], []
 
-    # shell integrity (consistency across all kaneki docs)
     if 'data-haise="doc"' not in text:
         errors.append('missing data-haise="doc" marker: doc was not scaffolded from the template')
     for kind, ident in (("style", "haise-shell-css"), ("script", "haise-shell-js")):
@@ -153,7 +189,7 @@ def main() -> int:
         if mine is None:
             errors.append(f"shell block #{ident} missing")
         elif mine.replace("\r\n", "\n") != ref.replace("\r\n", "\n"):
-            errors.append(f"shell block #{ident} differs from assets/template.html (never edit the shell per document; put doc-specific styles in inline style attributes or SVG)")
+            errors.append(f"shell block #{ident} differs from assets/template.html (never edit the shell per document)")
 
     leftovers = sorted(set(re.findall(r"\{\{[A-Z_]+\}\}", text)))
     if leftovers:
@@ -161,7 +197,6 @@ def main() -> int:
     pending = sorted(set(re.findall(r'src="@@([^@"]+)@@"', text)))
     if pending:
         errors.append("image placeholders not embedded (run scripts/embed_images.py): " + ", ".join(pending))
-    # embedded raster images: too small = blurry in the zoom viewer
     from embed_images import data_uri_size  # same folder
     for alt, uri in re.findall(r'<img\b[^>]*?alt="([^"]*)"[^>]*?src="(data:image/[^"]+)"', text):
         size = data_uri_size(uri)
@@ -208,7 +243,18 @@ def main() -> int:
     if has_sources and d.figcap_no_cite:
         warns.append(f"{d.figcap_no_cite} figure caption(s) without a source citation")
 
-    # keyword rule: <strong>translated</strong> <span class="orig">(original)</span>
+    content_secs = [s for s in d.sections if s not in SAFE_IDS]
+    if len(content_secs) >= 3 and not d.has_pin_summary:
+        warns.append(f'doc has {len(content_secs)} content sections without <ul class="pin-summary"> in .doc-head: add a 2-4 line summary so §1 stays pinned in the sidebar')
+    no_gist = [s for s in content_secs if not d.sec_has_gist.get(s)]
+    if len(content_secs) >= 3 and no_gist:
+        warns.append('content section(s) missing data-gist="3-6 word takeaway" on <p class="sec-point"> (or <section>): ' + ", ".join(no_gist))
+    for line, sec, wc, prev in d.long_paras:
+        warns.append(f'line {line} [{sec}]: paragraph has {wc} words (> {MAX_P_WORDS}); compress filler or split into "Lead: fact → action" bullets / table ("{prev}")')
+    if d.svg_hex_colors:
+        sample = ", ".join(f"line {ln} ({hx})" for ln, hx in d.svg_hex_colors[:6])
+        warns.append(f"{len(d.svg_hex_colors)} hardcoded hex color(s) in inline <svg> ({sample}): use 90/10 theme tokens (var(--subtle), var(--line-strong), var(--focus), var(--risk))")
+
     body = text.split('<main id="content"', 1)[-1]
     origs = re.findall(r'(.{0,40})<span class="orig"', body, re.S)
     bad_orig = [o for o in origs if not re.search(r"</strong>\s*$", o)]
@@ -231,6 +277,15 @@ def main() -> int:
     print(f"\n{path.name}: {len(errors)} error(s), {len(warns)} warning(s); "
           f"{len(d.sections)} sections, {d.figures} figures, {len(d.cites)} citations, {len(d.sources)} sources")
     return 1 if errors else 0
+
+
+def main() -> int:
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
+    if len(sys.argv) != 2:
+        print(__doc__)
+        return 2
+    return validate(pathlib.Path(sys.argv[1]))
 
 
 if __name__ == "__main__":
