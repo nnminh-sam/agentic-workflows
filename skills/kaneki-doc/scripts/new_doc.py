@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Scaffold a kaneki doc from the shared template.
+"""Scaffold a kaneki doc from the shared v4 calm template.
 
-Fills the language, title, date, date label and legend footer. The outline is
-not fixed: content tokens ({{EYEBROW}}, {{SUBTITLE}}, {{SECTIONS}}) are left in
-place on purpose, and check_doc.py fails until every one of them is replaced
-with real content.
+Fills language, title, date, date label and legend footer. Content tokens
+({{EYEBROW}}, {{SUBTITLE}}, {{SECTIONS}}) stay in place until replaced with
+real content, enforced by check_doc.py. Prefer scripts/build_doc.py for
+one-pass declarative compilation.
 
 Usage:
   python new_doc.py --out <file.html> --title "<title>" [--lang en|vi] [--date YYYY-MM-DD] [--force]
@@ -21,19 +21,17 @@ TEMPLATE = HERE.parent / "assets" / "template.html"
 LABELS = {
     "en": {
         "L_DATE": "Updated",
-        "FOOTER": ('Legend: <span class="tag sure">VERIFIED</span> seen directly in the cited source · '
-                   '<span class="tag infer">INFERRED</span> reasoned from evidence, not confirmed end-to-end · '
-                   '<span class="tag open">OPEN</span> unresolved, needs an answer. '
-                   'Translated keywords are <strong>bold</strong> with the original term in (parentheses). '
-                   'Press <code>/</code> to search; the ⟳ button reloads the latest version of this file.'),
+        "FOOTER": ('Tags: <span class="tag">VERIFIED</span> confirmed in cited source · '
+                   '<span class="tag">INFERRED</span> reasoned from evidence · '
+                   '<span class="tag open">OPEN</span> unresolved blocker. '
+                   'Press <code>/</code> to search · Click any chart to zoom · Press ⟳ to reload updates in place.'),
     },
     "vi": {
         "L_DATE": "Cập nhật",
-        "FOOTER": ('Ký hiệu: <span class="tag sure">CHẮC CHẮN</span> đã thấy trực tiếp trong nguồn được dẫn · '
-                   '<span class="tag infer">SUY RA</span> suy luận từ bằng chứng, chưa kiểm chứng trọn vẹn · '
-                   '<span class="tag open">OPEN</span> chưa có lời giải, cần trả lời. '
-                   'Thuật ngữ đã dịch được <strong>in đậm</strong>, kèm thuật ngữ gốc trong (ngoặc). '
-                   'Nhấn <code>/</code> để tìm kiếm; nút ⟳ tải lại bản mới nhất của file.'),
+        "FOOTER": ('Nhãn: <span class="tag">CHẮC CHẮN</span> xác nhận trực tiếp từ nguồn dẫn · '
+                   '<span class="tag">SUY RA</span> suy luận từ bằng chứng · '
+                   '<span class="tag open">OPEN</span> chưa có lời giải. '
+                   'Nhấn <code>/</code> để tìm kiếm · Nhấn vào biểu đồ để phóng to · Nhấn ⟳ để tải lại tại chỗ.'),
     },
 }
 
