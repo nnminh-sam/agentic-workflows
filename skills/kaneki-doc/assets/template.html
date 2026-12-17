@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="{{LANG}}" data-haise="doc" data-haise-version="4.0.0">
+<html lang="{{LANG}}" data-haise="doc" data-haise-version="4.1.0">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -792,6 +792,729 @@ footer.doc-foot{color:var(--muted);font-size:.76rem;margin-top:48px;padding-top:
     var tag=(e.target.tagName||'').toLowerCase(), typing=tag==='input'||tag==='textarea'||e.target.isContentEditable;
     if((e.key==='/'&&!typing)||((e.ctrlKey||e.metaKey)&&(e.key==='k'||e.key==='K'))){e.preventDefault();q.focus();q.select();}
   });
+})();
+</script>
+<style id="haise-annotate-css">
+/* ===== haise-doc shell v4.1.0: highlights & notes (kaneki-annotate) — do not edit per document =====
+   Uses the shell tokens, with fallbacks. */
+:root{
+  /* balanced palette: clear but not neon; text keeps its own colour */
+  --kanno-yellow:rgba(255,213,0,0.56); --kanno-green:rgba(40,200,110,0.4);
+  --kanno-blue:rgba(40,150,255,0.34);  --kanno-pink:rgba(255,70,150,0.31);
+  --kanno-panel-w:340px;
+}
+:root[data-theme="dark"]{
+  --kanno-yellow:rgba(255,210,50,0.69); --kanno-green:rgba(70,215,125,0.6);
+  --kanno-blue:rgba(80,165,255,0.69);   --kanno-pink:rgba(255,100,175,0.62);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --kanno-yellow:rgba(255,210,50,0.69); --kanno-green:rgba(70,215,125,0.6);
+    --kanno-blue:rgba(80,165,255,0.69);   --kanno-pink:rgba(255,100,175,0.62);
+  }
+}
+.kanno-hl{color:inherit;border-radius:3px;padding:.05em .08em;cursor:pointer;-webkit-box-decoration-break:clone;box-decoration-break:clone;
+  transition:box-shadow .15s}
+.kanno-hl.kanno-yellow{background:var(--kanno-yellow)}
+.kanno-hl.kanno-green{background:var(--kanno-green)}
+.kanno-hl.kanno-blue{background:var(--kanno-blue)}
+.kanno-hl.kanno-pink{background:var(--kanno-pink)}
+.kanno-hl.has-note{border-bottom:2px dotted currentColor}
+.kanno-hl code,.kanno-hl strong,.kanno-hl a{color:inherit}
+html:not(.kanno-hide) .kanno-hl code{background:rgba(127,127,127,.16)}
+.kanno-hl.has-note.last::after{content:"";display:inline-block;width:.42em;height:.42em;margin-left:2px;
+  border-radius:50%;background:var(--focus,#2452cc);vertical-align:super}
+.kanno-hl.cur{box-shadow:0 0 0 2px var(--focus,#2452cc)}
+.kanno-hl.flash{animation:kanno-flash 1.2s ease}
+@keyframes kanno-flash{0%,40%{box-shadow:0 0 0 3px var(--focus,#2452cc)}100%{box-shadow:0 0 0 0 transparent}}
+html.kanno-hide .kanno-hl{background:none!important;border-bottom:0!important;color:inherit!important;padding:0!important}
+html.kanno-hide .kanno-hl::after{display:none!important}
+
+.kanno-ui{font:14px/1.4 var(--sans,system-ui,sans-serif);color:var(--ink,#1a1a18)}
+.kanno-ui button{font:inherit;color:inherit;cursor:pointer}
+.kanno-bar,.kanno-pop{position:absolute;z-index:70;background:var(--panel,#fff);border:1px solid var(--line-strong,#cac8c0);
+  border-radius:8px;box-shadow:0 6px 24px rgba(0,0,0,.16)}
+.kanno-bar{display:flex;align-items:center;gap:6px;padding:5px 7px}
+.kanno-sep{width:1px;align-self:stretch;background:var(--line,#e4e3dd)}
+.kanno-sw{display:flex;gap:5px}
+.kanno-dot{width:20px;height:20px;border-radius:50%;border:1px solid var(--line-strong,#cac8c0);padding:0}
+.kanno-dot.kanno-yellow{background:#f5cc1f}.kanno-dot.kanno-green{background:#3cc878}
+.kanno-dot.kanno-blue{background:#4a9cf5}.kanno-dot.kanno-pink{background:#f06aa8}
+.kanno-dot.on,.kanno-dot:hover,.kanno-dot:focus-visible{outline:2px solid var(--ink,#1a1a18);outline-offset:1px}
+.kanno-btn{display:inline-grid;place-items:center;width:28px;height:28px;border:0;border-radius:6px;background:none;padding:0;color:var(--ink-2,#454440)}
+.kanno-btn:hover,.kanno-btn:focus-visible{background:var(--subtle,#f2f1ed);color:var(--ink,#1a1a18)}
+.kanno-btn svg{width:16px;height:16px}
+.kanno-pop{width:min(360px,calc(100vw - 16px));padding:8px}
+.kanno-pop-head{display:flex;align-items:center;gap:4px;margin-bottom:6px}
+.kanno-grow{flex:1}
+.kanno-ta{display:block;width:100%;min-height:72px;resize:vertical;border:1px solid var(--line,#e4e3dd);border-radius:6px;
+  padding:6px 8px;font:inherit;color:var(--ink,#1a1a18);background:var(--bg,#fafaf8)}
+.kanno-ta:focus{outline:2px solid var(--focus,#2452cc);outline-offset:-1px;border-color:transparent}
+.kanno-pop-foot{margin-top:4px;font-size:12px;color:var(--muted,#73726c);min-height:1em}
+
+.kanno-top{position:relative}
+.kanno-top[aria-pressed="true"]{color:var(--focus,#2452cc)}
+.kanno-badge{position:absolute;top:2px;right:0;min-width:15px;height:15px;padding:0 3px;border-radius:8px;
+  font-size:10px;line-height:15px;text-align:center;background:var(--focus,#2452cc);color:#fff;font-weight:600}
+.kanno-badge:empty{display:none}
+.kanno-float{position:fixed;right:16px;bottom:16px;z-index:60;width:40px;height:40px;border-radius:50%;
+  background:var(--panel,#fff);border:1px solid var(--line-strong,#cac8c0);box-shadow:0 4px 14px rgba(0,0,0,.15)}
+.kanno-float svg{width:18px;height:18px}
+
+.kanno-panel{position:fixed;top:var(--topbar-h,0px);right:0;bottom:0;z-index:55;width:var(--kanno-panel-w);max-width:100vw;
+  display:flex;flex-direction:column;background:var(--panel,#fff);border-left:1px solid var(--line,#e4e3dd);
+  box-shadow:-6px 0 24px rgba(0,0,0,.08);transform:translateX(100%);transition:transform .2s ease;visibility:hidden}
+.kanno-panel.on{transform:none;visibility:visible}
+@media (min-width:1280px){ html.kanno-panel-on .page{margin-right:var(--kanno-panel-w)} }
+.kanno-ph{display:flex;align-items:center;gap:8px;padding:10px 10px 6px 14px}
+.kanno-count{font-size:12px;color:var(--muted,#73726c)}
+.kanno-filter{margin:0 12px 8px;padding:6px 8px;border:1px solid var(--line,#e4e3dd);border-radius:6px;font:inherit;
+  background:var(--bg,#fafaf8);color:var(--ink,#1a1a18)}
+.kanno-list{flex:1;overflow:auto;padding:0 12px 12px}
+.kanno-sec{margin:12px 0 6px;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted,#73726c)}
+.kanno-card{position:relative;margin:0 0 8px;padding:8px 10px 8px 12px;border:1px solid var(--line,#e4e3dd);border-radius:6px;
+  cursor:pointer;border-left-width:4px}
+.kanno-card:hover,.kanno-card:focus-visible{background:var(--subtle,#f2f1ed);outline:none}
+.kanno-card.kanno-yellow{border-left-color:#ffd60a}.kanno-card.kanno-green{border-left-color:#34c759}
+.kanno-card.kanno-blue{border-left-color:#408cff}.kanno-card.kanno-pink{border-left-color:#ff5ca0}
+.kanno-card.orphan{opacity:.7;border-style:dashed}
+.kanno-quote{font-size:13px;color:var(--ink-2,#454440);display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.kanno-note{margin-top:6px;font-size:13.5px;white-space:pre-wrap;color:var(--ink,#1a1a18)}
+.kanno-del{position:absolute;top:4px;right:4px}
+.kanno-empty{color:var(--muted,#73726c);font-size:13px;margin-top:16px}
+.kanno-pf{display:flex;flex-wrap:wrap;gap:6px;padding:10px 12px;border-top:1px solid var(--line,#e4e3dd)}
+/* footer: icon buttons; tooltip bubble from data-tip */
+.kanno-pf{align-items:center;gap:2px}
+.kanno-pf .kanno-btn{width:32px;height:32px}
+.kanno-pf .kanno-btn svg{width:17px;height:17px}
+.kanno-btn[aria-pressed="true"]{background:var(--subtle,#f2f1ed);color:var(--ink,#1a1a18)}
+.kanno-btn.kanno-danger:hover,.kanno-btn.kanno-danger:focus-visible{color:var(--risk,#c0352b);background:var(--risk-soft,#fdf0ef)}
+.kanno-tip{position:relative}
+.kanno-tip::after{content:attr(data-tip);position:absolute;z-index:90;left:50%;bottom:calc(100% + 7px);transform:translate(-50%,3px);
+  white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .12s ease .25s,transform .12s ease .25s;
+  background:var(--ink,#1a1a18);color:var(--bg,#fafaf8);font:500 12px/1.3 var(--sans,system-ui,sans-serif);
+  padding:5px 8px;border-radius:5px;box-shadow:0 2px 8px rgba(0,0,0,.18)}
+.kanno-tip:hover::after,.kanno-tip:focus-visible::after{opacity:1;transform:translate(-50%,0)}
+.kanno-tip[data-tip-pos="start"]::after{left:0;transform:translate(0,3px)}
+.kanno-tip[data-tip-pos="start"]:hover::after,.kanno-tip[data-tip-pos="start"]:focus-visible::after{transform:none}
+.kanno-tip[data-tip-pos="end"]::after{left:auto;right:0;transform:translate(0,3px)}
+.kanno-tip[data-tip-pos="end"]:hover::after,.kanno-tip[data-tip-pos="end"]:focus-visible::after{transform:none}
+.kanno-tip[data-tip-pos="below-end"]::after{left:auto;right:0;bottom:auto;top:calc(100% + 7px);transform:translate(0,-3px)}
+.kanno-tip[data-tip-pos="below-end"]:hover::after,.kanno-tip[data-tip-pos="below-end"]:focus-visible::after{transform:none}
+.kanno-tip[data-tip-pos="left"]::after{left:auto;right:calc(100% + 7px);bottom:auto;top:50%;transform:translate(3px,-50%)}
+.kanno-tip[data-tip-pos="left"]:hover::after,.kanno-tip[data-tip-pos="left"]:focus-visible::after{transform:translate(0,-50%)}
+@media (hover:none){.kanno-tip::after{display:none}}
+.kanno-toast{position:fixed;left:50%;bottom:20px;z-index:80;transform:translate(-50%,20px);opacity:0;pointer-events:none;
+  background:var(--ink,#1a1a18);color:var(--bg,#fafaf8);padding:8px 14px;border-radius:6px;transition:.2s}
+.kanno-toast.on{opacity:1;transform:translate(-50%,0)}
+@media print{
+  .kanno-ui{display:none!important}
+  .kanno-hl{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  html.kanno-panel-on .page{margin-right:0}
+}
+</style>
+<script id="haise-annotate-js">
+/* ===== haise-doc shell v4.1.0: highlights & notes (kaneki-annotate) — do not edit per document =====
+ * Highlight text and attach notes. Self-contained, offline, no dependencies.
+ * Data lives in this browser's localStorage under
+ *   kanno:v1:<page-id>   -> JSON array of annotations
+ * <page-id> = the kaneki-library page id (nav[data-kaneki-page]) when the page is
+ * in a library, else the last two segments of the file path.
+ * Anchoring: text-quote (exact + prefix + suffix) plus character offsets in
+ * the text of <main>, so notes survive small edits and regenerated pages.
+ * User text is only ever written with textContent / value (never innerHTML). */
+(function () {
+  'use strict';
+  if (window.__kanno) return; window.__kanno = true;
+
+  var VERSION = '1.2.0';
+  var SELF = document.getElementById('kanno-js');           // legacy injected block (data-page attribute)
+  var LIBNAV = document.querySelector('[data-kaneki-page]'); // kaneki-library nav block
+  var PAGE = (SELF && SELF.getAttribute('data-page')) || (LIBNAV && LIBNAV.getAttribute('data-kaneki-page')) ||
+    decodeURIComponent(location.pathname).split('/').filter(Boolean).slice(-2).join('/');
+  var T = {
+    en: {
+      colors: { yellow: 'Yellow', green: 'Green', blue: 'Blue', pink: 'Pink' }, hl: 'Highlight {c}',
+      bar: 'Highlight', addNote: 'Highlight and add a note (N)', notePh: 'Write a note… (saved as you type)', note: 'Note',
+      noteDlg: 'Highlight note', del: 'Delete highlight', close: 'Close (Esc)', saved: 'Saved {t}',
+      deleted: 'Highlight deleted. Ctrl+Z to undo', restored: 'Restored', filter: 'Filter notes',
+      show: 'Show highlights', hide: 'Hide highlights', panel: 'Highlights & notes', closePanel: 'Close panel (Alt+N)',
+      copyMd: 'Copy as Markdown', expPage: 'Export this page (JSON)', expAll: 'Export all pages (JSON)',
+      imp: 'Import notes (JSON)', clear: 'Clear this page', noMatch: 'No match.',
+      empty: 'Select text on the page to highlight it. Click a highlight to add a note.',
+      detached: 'Detached (text not found in this version)', detachedShort: 'Detached', pageSec: 'Page',
+      gone: 'This text is no longer in the page', delShort: 'Delete',
+      confirmClear: 'Delete all {n} highlights on this page? Export first if you want a copy.',
+      notJson: 'Not a JSON file', notExport: 'Not a kaneki-annotate export',
+      imported: 'Imported {n} highlight(s) into {p} page(s)', mdHead: 'Highlights and notes, {d}',
+      copied: 'Copied {n} highlight(s) as Markdown', full: 'Could not save: browser storage is full or blocked',
+      top: 'Highlights & notes (Alt+N)', topAria: 'Highlights and notes'
+    },
+    vi: {
+      colors: { yellow: 'Vàng', green: 'Xanh lá', blue: 'Xanh dương', pink: 'Hồng' }, hl: 'Tô màu {c}',
+      bar: 'Tô sáng', addNote: 'Tô sáng và thêm ghi chú (N)', notePh: 'Viết ghi chú… (tự lưu khi gõ)', note: 'Ghi chú',
+      noteDlg: 'Ghi chú cho đoạn tô sáng', del: 'Xoá đoạn tô sáng', close: 'Đóng (Esc)', saved: 'Đã lưu {t}',
+      deleted: 'Đã xoá đoạn tô sáng. Ctrl+Z để hoàn tác', restored: 'Đã khôi phục', filter: 'Lọc ghi chú',
+      show: 'Hiện tô sáng', hide: 'Ẩn tô sáng', panel: 'Tô sáng & ghi chú', closePanel: 'Đóng bảng (Alt+N)',
+      copyMd: 'Sao chép dạng Markdown', expPage: 'Xuất trang này (JSON)', expAll: 'Xuất mọi trang (JSON)',
+      imp: 'Nhập ghi chú (JSON)', clear: 'Xoá hết trên trang này', noMatch: 'Không có kết quả.',
+      empty: 'Chọn chữ trên trang để tô sáng. Nhấn vào đoạn tô sáng để thêm ghi chú.',
+      detached: 'Không còn khớp (đoạn chữ không có trong bản này)', detachedShort: 'Không còn khớp', pageSec: 'Trang',
+      gone: 'Đoạn chữ này không còn trong trang', delShort: 'Xoá',
+      confirmClear: 'Xoá cả {n} đoạn tô sáng trên trang này? Hãy xuất ra trước nếu muốn giữ bản sao.',
+      notJson: 'Không phải tệp JSON', notExport: 'Không phải tệp xuất của kaneki-annotate',
+      imported: 'Đã nhập {n} đoạn tô sáng vào {p} trang', mdHead: 'Tô sáng và ghi chú, {d}',
+      copied: 'Đã sao chép {n} đoạn tô sáng dạng Markdown', full: 'Không lưu được: bộ nhớ trình duyệt đầy hoặc bị chặn',
+      top: 'Tô sáng & ghi chú (Alt+N)', topAria: 'Tô sáng và ghi chú'
+    }
+  };
+  T = T[(document.documentElement.lang || 'en').slice(0, 2).toLowerCase()] || T.en;
+  function tr(k, v) { var x = T[k]; return v ? x.replace(/\{(\w)\}/g, function (_, n) { return v[n]; }) : x; }
+  var KEY = 'kanno:v1:' + PAGE;
+  var ROOT = document.querySelector('main#content') || document.querySelector('main') || document.body;
+  var COLORS = ['yellow', 'green', 'blue', 'pink'];
+  var CTX = 32;                        // chars of prefix/suffix kept for re-anchoring
+  var SKIP = 'script,style,svg,textarea,input,select,.no-search,.kanno-ui';
+  var LABEL = T.colors;
+
+  /* ---------------- storage ---------------- */
+  function load() {
+    try { var a = JSON.parse(localStorage.getItem(KEY) || '[]'); return Array.isArray(a) ? a.filter(valid) : []; }
+    catch (e) { return []; }
+  }
+  function save() {
+    try {
+      if (anns.length) localStorage.setItem(KEY, JSON.stringify(anns));
+      else localStorage.removeItem(KEY);
+    } catch (e) { toast(tr('full')); }
+  }
+  function valid(a) {
+    return a && typeof a.id === 'string' && typeof a.quote === 'string' && a.quote.length > 0 &&
+      typeof a.start === 'number' && typeof a.end === 'number' && a.end > a.start;
+  }
+  function uid() { return 'a' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+  var anns = load();
+
+  /* ---------------- text model ---------------- */
+  function textNodes() {
+    var out = [], w = document.createTreeWalker(ROOT, NodeFilter.SHOW_TEXT, {
+      acceptNode: function (n) {
+        return n.parentNode && n.parentNode.closest(SKIP) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
+      }
+    });
+    while (w.nextNode()) out.push(w.currentNode);
+    return out;
+  }
+  function model() {
+    var nodes = textNodes(), starts = [], text = '', i;
+    for (i = 0; i < nodes.length; i++) { starts.push(text.length); text += nodes[i].nodeValue; }
+    return { nodes: nodes, starts: starts, text: text };
+  }
+  function pointOffset(m, container, offset) {
+    var i;
+    if (container.nodeType === 3) {
+      i = m.nodes.indexOf(container);
+      if (i >= 0) return m.starts[i] + offset;
+    }
+    var r = document.createRange();
+    try { r.setStart(container, offset); } catch (e) { return -1; }
+    for (i = 0; i < m.nodes.length; i++) if (r.comparePoint(m.nodes[i], 0) >= 0) return m.starts[i];
+    return m.text.length;
+  }
+  function anchor(m, a) {
+    var t = m.text;
+    if (t.slice(a.start, a.end) === a.quote) return [a.start, a.end];
+    var best = null, bestScore = -1, idx = t.indexOf(a.quote);
+    while (idx >= 0) {
+      var s = 0, pre = t.slice(Math.max(0, idx - (a.prefix || '').length), idx), suf = t.slice(idx + a.quote.length, idx + a.quote.length + (a.suffix || '').length);
+      s += common(pre, a.prefix || '', true) + common(suf, a.suffix || '', false);
+      s -= Math.min(20, Math.abs(idx - a.start) / 2000);   // prefer the nearby one
+      if (s > bestScore) { bestScore = s; best = idx; }
+      idx = t.indexOf(a.quote, idx + 1);
+    }
+    return best === null ? null : [best, best + a.quote.length];
+  }
+  function common(x, y, fromEnd) {
+    var n = 0, i, L = Math.min(x.length, y.length);
+    for (i = 0; i < L; i++) {
+      var cx = fromEnd ? x[x.length - 1 - i] : x[i], cy = fromEnd ? y[y.length - 1 - i] : y[i];
+      if (cx !== cy) break; n++;
+    }
+    return n;
+  }
+
+  /* ---------------- painting ---------------- */
+  function unpaint() {
+    var parents = [];
+    [].slice.call(ROOT.querySelectorAll('span.kanno-hl')).forEach(function (s) {
+      var p = s.parentNode; if (!p) return;
+      while (s.firstChild) p.insertBefore(s.firstChild, s);
+      p.removeChild(s);
+      if (parents.indexOf(p) < 0) parents.push(p);
+    });
+    parents.forEach(function (p) { p.normalize(); });
+  }
+  function paint() {
+    unpaint();
+    var m = model(), placed = [];
+    anns.forEach(function (a) {
+      var r = anchor(m, a);
+      a._orphan = !r;
+      if (r) { a.start = r[0]; a.end = r[1]; placed.push(a); }
+    });
+    // wrap from the end of the document backwards so earlier offsets stay valid
+    placed.sort(function (x, y) { return y.start - x.start; });
+    placed.forEach(function (a) { wrap(m, a); m = model(); });
+    updateBadge();
+    if (panelOpen) renderPanel();
+  }
+  function wrap(m, a) {
+    var segs = [], i;
+    for (i = 0; i < m.nodes.length; i++) {
+      var ns = m.starts[i], ne = ns + m.nodes[i].nodeValue.length;
+      if (ne <= a.start || ns >= a.end) continue;
+      segs.push({ node: m.nodes[i], s: Math.max(0, a.start - ns), e: Math.min(ne, a.end) - ns });
+    }
+    segs = segs.filter(function (g) { return g.node.nodeValue.slice(g.s, g.e).trim().length > 0; });
+    segs.forEach(function (g, k) {
+      var node = g.node;
+      if (g.e < node.nodeValue.length) node.splitText(g.e);
+      if (g.s > 0) node = node.splitText(g.s);
+      var span = document.createElement('span');
+      span.className = 'kanno-hl kanno-' + (COLORS.indexOf(a.color) >= 0 ? a.color : 'yellow') +
+        (a.note ? ' has-note' : '') + (k === segs.length - 1 ? ' last' : '');
+      span.setAttribute('data-kanno', a.id);
+      if (a.note) span.title = a.note;
+      node.parentNode.replaceChild(span, node);
+      span.appendChild(node);
+    });
+  }
+  function spansOf(id) { return [].slice.call(ROOT.querySelectorAll('span.kanno-hl[data-kanno="' + id + '"]')); }
+  function byId(id) { for (var i = 0; i < anns.length; i++) if (anns[i].id === id) return anns[i]; return null; }
+
+  /* ---------------- create from selection ---------------- */
+  function selectionInfo() {
+    var sel = window.getSelection();
+    if (!sel || sel.isCollapsed || !sel.rangeCount) return null;
+    var r = sel.getRangeAt(0);
+    if (!ROOT.contains(r.commonAncestorContainer)) return null;
+    var anc = r.commonAncestorContainer.nodeType === 1 ? r.commonAncestorContainer : r.commonAncestorContainer.parentNode;
+    if (anc.closest('.kanno-ui,input,textarea')) return null;
+    var m = model(), s = pointOffset(m, r.startContainer, r.startOffset), e = pointOffset(m, r.endContainer, r.endOffset);
+    if (s < 0 || e <= s) return null;
+    while (s < e && /\s/.test(m.text[s])) s++;
+    while (e > s && /\s/.test(m.text[e - 1])) e--;
+    // snap a half-selected word out to the whole word (letters/digits only, so CJK is untouched)
+    var W = /[A-Za-z0-9\u00C0-\u024F\u1E00-\u1EFF]/;
+    while (s > 0 && W.test(m.text[s - 1]) && W.test(m.text[s])) s--;
+    while (e < m.text.length && W.test(m.text[e]) && W.test(m.text[e - 1])) e++;
+    if (e - s < 1 || e - s > 5000) return null;
+    return { m: m, s: s, e: e, rect: r.getBoundingClientRect() };
+  }
+  function sectionOf(node) {
+    var el = node && (node.nodeType === 1 ? node : node.parentNode), h = null;
+    var sec = el && el.closest('section[id]');
+    if (sec) h = sec.querySelector('h2,h3');
+    if (!h) {
+      var hs = [].slice.call(ROOT.querySelectorAll('h1,h2,h3'));
+      for (var i = hs.length - 1; i >= 0; i--) {
+        if (el && (hs[i].compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)) { h = hs[i]; break; }
+      }
+    }
+    if (!h) return '';
+    var parts = [], w = document.createTreeWalker(h, NodeFilter.SHOW_TEXT);
+    while (w.nextNode()) parts.push(w.currentNode.nodeValue);
+    return parts.join(' ').replace(/\s+/g, ' ').trim().slice(0, 120);
+  }
+  function create(info, color, withNote) {
+    var t = info.m.text, now = new Date().toISOString();
+    var a = {
+      id: uid(), color: color || lastColor, note: '',
+      quote: t.slice(info.s, info.e),
+      prefix: t.slice(Math.max(0, info.s - CTX), info.s),
+      suffix: t.slice(info.e, info.e + CTX),
+      start: info.s, end: info.e,
+      section: sectionOf(window.getSelection().anchorNode),
+      created: now, updated: now
+    };
+    lastColor = a.color;
+    try { localStorage.setItem('kanno:color', lastColor); } catch (e) {}
+    anns.push(a); save();
+    window.getSelection().removeAllRanges();
+    hideBar(); paint();
+    if (withNote) openPop(a.id, true);
+  }
+  var lastColor = (function () { try { return localStorage.getItem('kanno:color') || 'yellow'; } catch (e) { return 'yellow'; } })();
+
+  /* ---------------- UI helpers ---------------- */
+  function el(tag, cls, attrs, kids) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (attrs) Object.keys(attrs).forEach(function (k) {
+      if (k === 'text') n.textContent = attrs[k]; else if (k === 'on') Object.keys(attrs.on).forEach(function (ev) { n.addEventListener(ev, attrs.on[ev]); });
+      else n.setAttribute(k, attrs[k]);
+    });
+    (kids || []).forEach(function (c) { if (c) n.appendChild(c); });
+    return n;
+  }
+  // Icons are built as DOM nodes (no markup strings, no innerHTML): name -> path data or [tag, attrs].
+  var ICONS = {
+    pen: ['M12 20h9', 'M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z'],
+    note: ['M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z'],
+    trash: ['M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14'],
+    copy: [['rect', { x: 9, y: 9, width: 12, height: 12, rx: 2 }], 'M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1'],
+    download: ['M12 3v12M7 10l5 5 5-5M5 21h14'],
+    downloadAll: ['M4 7V5a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7z', 'M12 10v6M9 13l3 3 3-3'],
+    upload: ['M12 21V9M7 14l5-5 5 5M5 3h14'],
+    eye: ['M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z', ['circle', { cx: 12, cy: 12, r: 3 }]],
+    eyeOff: ['M3 3l18 18M10.6 5.1A9.9 9.9 0 0 1 12 5c6.5 0 10 7 10 7a17.7 17.7 0 0 1-3.2 4.2M6.6 6.6C3.8 8.4 2 12 2 12s3.5 7 10 7a9.6 9.6 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2'],
+    close: ['M6 6l12 12M18 6L6 18']
+  };
+  function icon(name) {
+    var NS = 'http://www.w3.org/2000/svg', s = document.createElementNS(NS, 'svg');
+    var base = { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 2,
+      'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' };
+    Object.keys(base).forEach(function (k) { s.setAttribute(k, base[k]); });
+    ICONS[name].forEach(function (d) {
+      var e = document.createElementNS(NS, typeof d === 'string' ? 'path' : d[0]);
+      if (typeof d === 'string') e.setAttribute('d', d);
+      else Object.keys(d[1]).forEach(function (k) { e.setAttribute(k, d[1][k]); });
+      s.appendChild(e);
+    });
+    return s;
+  }
+  // Tooltip: CSS bubble from data-tip (instant, themed) instead of the slow native title.
+  function iconBtn(cls, name, label, onClick, tipPos) {
+    var b = el('button', cls + ' kanno-tip', { type: 'button', 'data-tip': label, 'aria-label': label });
+    if (tipPos) b.setAttribute('data-tip-pos', tipPos);
+    b.appendChild(icon(name));
+    b.addEventListener('click', onClick);
+    return b;
+  }
+  function swatches(current, onPick) {
+    return el('div', 'kanno-sw', null, COLORS.map(function (c) {
+      return el('button', 'kanno-dot kanno-tip kanno-' + c + (c === current ? ' on' : ''), {
+        type: 'button', 'data-tip': LABEL[c], 'aria-label': tr('hl', { c: LABEL[c].toLowerCase() }),
+        on: { mousedown: function (e) { e.preventDefault(); }, click: function (e) { e.stopPropagation(); onPick(c); } }
+      });
+    }));
+  }
+  function place(box, rect, below) {
+    var bw = box.offsetWidth, bh = box.offsetHeight, top = 0;
+    var x = Math.min(Math.max(8, rect.left + rect.width / 2 - bw / 2), document.documentElement.clientWidth - bw - 8);
+    var topbar = (document.querySelector('.topbar') || { offsetHeight: 0 }).offsetHeight;
+    top = below || rect.top - bh - 10 < topbar + 4 ? rect.bottom + 10 : rect.top - bh - 10;
+    box.style.left = (x + window.scrollX) + 'px';
+    box.style.top = (top + window.scrollY) + 'px';
+  }
+  var toastTimer;
+  function toast(msg) {
+    var t = document.getElementById('kanno-toast') || document.body.appendChild(el('div', 'kanno-ui kanno-toast', { id: 'kanno-toast', role: 'status' }));
+    t.textContent = msg; t.classList.add('on');
+    clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.classList.remove('on'); }, 2200);
+  }
+
+  /* ---------------- selection bar ---------------- */
+  var bar = null, barInfo = null;
+  function showBar(info) {
+    hideBar(); barInfo = info;
+    bar = el('div', 'kanno-ui kanno-bar', { role: 'toolbar', 'aria-label': tr('bar') }, [
+      swatches(null, function (c) { create(barInfo, c, false); }),
+      el('span', 'kanno-sep'),
+      (function () {
+        var b = iconBtn('kanno-btn', 'note', tr('addNote'), function () { create(barInfo, null, true); });
+        b.addEventListener('mousedown', function (e) { e.preventDefault(); });
+        return b;
+      })()
+    ]);
+    document.body.appendChild(bar);
+    place(bar, info.rect, false);
+  }
+  function hideBar() { if (bar) { bar.remove(); bar = null; } barInfo = null; }
+
+  document.addEventListener('mouseup', function (e) {
+    if (e.target.closest && e.target.closest('.kanno-ui')) return;
+    setTimeout(function () {
+      var info = selectionInfo();
+      if (info) showBar(info); else hideBar();
+    }, 0);
+  });
+  document.addEventListener('selectionchange', function () {
+    var s = window.getSelection();
+    if (bar && (!s || s.isCollapsed)) hideBar();
+  });
+
+  /* ---------------- popover for one annotation ---------------- */
+  var pop = null, popId = null;
+  function openPop(id, focus) {
+    closePop();
+    var a = byId(id); if (!a) return;
+    var spans = spansOf(id); if (!spans.length) return;
+    popId = id;
+    spans.forEach(function (s) { s.classList.add('cur'); });
+    var ta = el('textarea', 'kanno-ta', { rows: '3', placeholder: tr('notePh'), 'aria-label': tr('note') });
+    ta.value = a.note || '';
+    var stamp = el('span', 'kanno-stamp', { text: stampText(a) });
+    var saveT;
+    ta.addEventListener('input', function () {
+      clearTimeout(saveT);
+      saveT = setTimeout(function () {
+        a.note = ta.value; a.updated = new Date().toISOString(); save();
+        spansOf(id).forEach(function (s) {
+          s.classList.toggle('has-note', !!a.note);
+          if (a.note) s.title = a.note; else s.removeAttribute('title');
+        });
+        stamp.textContent = stampText(a);
+        if (panelOpen) renderPanel();
+      }, 250);
+    });
+    ta.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' || ((e.ctrlKey || e.metaKey) && e.key === 'Enter')) { e.preventDefault(); e.stopPropagation(); ta.blur(); closePop(); }
+    });
+    pop = el('div', 'kanno-ui kanno-pop', { role: 'dialog', 'aria-label': tr('noteDlg') }, [
+      el('div', 'kanno-pop-head', null, [
+        swatches(a.color, function (c) { a.color = c; lastColor = c; a.updated = new Date().toISOString(); save(); paint(); openPop(id, false); }),
+        el('span', 'kanno-grow'),
+        iconBtn('kanno-btn', 'trash', tr('del'), function () { remove(id); }),
+        iconBtn('kanno-btn', 'close', tr('close'), closePop)
+      ]),
+      ta,
+      el('div', 'kanno-pop-foot', null, [stamp])
+    ]);
+    document.body.appendChild(pop);
+    place(pop, spans[spans.length - 1].getBoundingClientRect(), true);
+    if (focus) setTimeout(function () { ta.focus(); }, 0);
+  }
+  function stampText(a) {
+    var d = new Date(a.updated || a.created);
+    return isNaN(d) ? '' : tr('saved', { t: d.toLocaleString(document.documentElement.lang || undefined) });
+  }
+  function closePop() {
+    if (popId) spansOf(popId).forEach(function (s) { s.classList.remove('cur'); });
+    if (pop) pop.remove();
+    pop = null; popId = null;
+  }
+  function remove(id) {
+    var a = byId(id); if (!a) return;
+    anns = anns.filter(function (x) { return x.id !== id; });
+    save(); closePop(); paint();
+    undoBuf = a; toast(tr('deleted'));
+  }
+  var undoBuf = null;
+
+  ROOT.addEventListener('click', function (e) {
+    var s = e.target.closest && e.target.closest('span.kanno-hl');
+    if (!s || e.ctrlKey || e.metaKey) return;      // Ctrl+click still follows a link
+    var sel = window.getSelection();
+    if (sel && !sel.isCollapsed) return;           // user is selecting, not clicking
+    e.preventDefault(); e.stopPropagation();
+    openPop(s.getAttribute('data-kanno'), false);
+  }, true);
+  document.addEventListener('mousedown', function (e) {
+    if (pop && !(e.target.closest && (e.target.closest('.kanno-pop') || e.target.closest('span.kanno-hl')))) closePop();
+  });
+
+  /* ---------------- side panel ---------------- */
+  var panel = null, panelOpen = false, list = null, filterBox = null;
+  function buildPanel() {
+    filterBox = el('input', 'kanno-filter', { type: 'search', placeholder: tr('filter'), 'aria-label': tr('filter') });
+    filterBox.addEventListener('input', renderPanel);
+    list = el('div', 'kanno-list');
+    var file = el('input', null, { type: 'file', accept: 'application/json,.json', hidden: '' });
+    file.addEventListener('change', function () { if (file.files[0]) importFile(file.files[0]); file.value = ''; });
+    function hideState() { return document.documentElement.classList.contains('kanno-hide'); }
+    var hideBtn = iconBtn('kanno-btn', hideState() ? 'eye' : 'eyeOff', hideState() ? tr('show') : tr('hide'), function () {
+      var h = document.documentElement.classList.toggle('kanno-hide'), tip = h ? tr('show') : tr('hide');
+      hideBtn.replaceChild(icon(h ? 'eye' : 'eyeOff'), hideBtn.firstChild);
+      hideBtn.setAttribute('data-tip', tip); hideBtn.setAttribute('aria-label', tip); hideBtn.setAttribute('aria-pressed', String(h));
+    });
+    hideBtn.setAttribute('aria-pressed', String(hideState()));
+    panel = el('aside', 'kanno-ui kanno-panel', { 'aria-label': tr('panel') }, [
+      el('div', 'kanno-ph', null, [
+        el('strong', null, { text: tr('panel') }),
+        el('span', 'kanno-count', { id: 'kanno-count' }),
+        el('span', 'kanno-grow'),
+        iconBtn('kanno-btn', 'close', tr('closePanel'), togglePanel, 'below-end')
+      ]),
+      filterBox,
+      list,
+      el('div', 'kanno-pf', null, [
+        iconBtn('kanno-btn', 'copy', tr('copyMd'), copyMarkdown, 'start'),
+        iconBtn('kanno-btn', 'download', tr('expPage'), function () { exportJson(false); }),
+        iconBtn('kanno-btn', 'downloadAll', tr('expAll'), function () { exportJson(true); }),
+        iconBtn('kanno-btn', 'upload', tr('imp'), function () { file.click(); }),
+        hideBtn,
+        el('span', 'kanno-grow'),
+        iconBtn('kanno-btn kanno-danger', 'trash', tr('clear'), clearPage, 'end'),
+        file
+      ])
+    ]);
+    document.body.appendChild(panel);
+  }
+  function togglePanel() {
+    if (!panel) buildPanel();
+    panelOpen = !panelOpen;
+    panel.classList.toggle('on', panelOpen);
+    document.documentElement.classList.toggle('kanno-panel-on', panelOpen);
+    if (topBtn) topBtn.setAttribute('aria-pressed', String(panelOpen));
+    if (panelOpen) renderPanel();
+  }
+  function ordered() {
+    return anns.slice().sort(function (x, y) { return (x._orphan - y._orphan) || (x.start - y.start); });
+  }
+  function renderPanel() {
+    if (!list) return;
+    var q = (filterBox.value || '').toLowerCase().trim();
+    list.textContent = '';
+    var items = ordered().filter(function (a) {
+      return !q || (a.quote + ' ' + (a.note || '') + ' ' + (a.section || '')).toLowerCase().indexOf(q) >= 0;
+    });
+    document.getElementById('kanno-count').textContent = anns.length ? String(anns.length) : '';
+    if (!items.length) {
+      list.appendChild(el('p', 'kanno-empty', { text: anns.length ? tr('noMatch') : tr('empty') }));
+      return;
+    }
+    var lastSec = null;
+    items.forEach(function (a) {
+      var sec = a._orphan ? tr('detached') : (a.section || '');
+      if (sec !== lastSec) { list.appendChild(el('div', 'kanno-sec', { text: sec })); lastSec = sec; }
+      var q2 = a.quote.length > 220 ? a.quote.slice(0, 220) + '...' : a.quote;
+      var card = el('div', 'kanno-card kanno-' + a.color + (a._orphan ? ' orphan' : ''), { tabindex: '0' }, [
+        el('div', 'kanno-quote', { text: q2 }),
+        a.note ? el('div', 'kanno-note', { text: a.note }) : null
+      ]);
+      function go() {
+        if (a._orphan) { toast(tr('gone')); return; }
+        var s = spansOf(a.id)[0]; if (!s) return;
+        var d = s.closest('details');
+        while (d) { d.open = true; d = d.parentNode.closest('details'); }
+        s.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        spansOf(a.id).forEach(function (x) { x.classList.remove('flash'); void x.offsetWidth; x.classList.add('flash'); });
+        setTimeout(function () { openPop(a.id, false); }, 450);
+      }
+      card.addEventListener('click', go);
+      card.addEventListener('keydown', function (e) { if (e.key === 'Enter') go(); if (e.key === 'Delete') remove(a.id); });
+      if (a._orphan) card.appendChild(iconBtn('kanno-btn kanno-del', 'trash', tr('delShort'), function (e) { e.stopPropagation(); remove(a.id); }, 'left'));
+      list.appendChild(card);
+    });
+  }
+  function updateBadge() {
+    if (!topBtn) return;
+    var b = topBtn.querySelector('.kanno-badge');
+    b.textContent = anns.length ? String(anns.length) : '';
+  }
+  function clearPage() {
+    if (!anns.length) return;
+    if (!confirm(tr('confirmClear', { n: anns.length }))) return;
+    anns = []; save(); closePop(); paint();
+  }
+
+  /* ---------------- export / import ---------------- */
+  function download(name, data, type) {
+    var url = URL.createObjectURL(new Blob([data], { type: type }));
+    var a = el('a', null, { href: url, download: name });
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+  }
+  function clean(list) { return list.map(function (a) { var o = {}; Object.keys(a).forEach(function (k) { if (k[0] !== '_') o[k] = a[k]; }); return o; }); }
+  function exportJson(all) {
+    var pages = {};
+    if (all) {
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (k && k.indexOf('kanno:v1:') === 0) { try { pages[k.slice(9)] = JSON.parse(localStorage.getItem(k)); } catch (e) {} }
+      }
+    } else pages[PAGE] = clean(anns);
+    var payload = { schema: 'kaneki-annotate/1', exported: new Date().toISOString(), pages: pages };
+    var day = new Date().toISOString().slice(0, 10);
+    download((all ? 'notes-all-' : 'notes-' + PAGE.replace(/[^\w.-]+/g, '_') + '-') + day + '.json', JSON.stringify(payload, null, 2), 'application/json');
+  }
+  function importFile(f) {
+    var r = new FileReader();
+    r.onload = function () {
+      var data;
+      try { data = JSON.parse(r.result); } catch (e) { toast(tr('notJson')); return; }
+      if (!data || data.schema !== 'kaneki-annotate/1' || typeof data.pages !== 'object') { toast(tr('notExport')); return; }
+      var added = 0, pagesTouched = 0;
+      Object.keys(data.pages).forEach(function (pid) {
+        var incoming = Array.isArray(data.pages[pid]) ? data.pages[pid].filter(valid) : [];
+        if (!incoming.length) return;
+        var key = 'kanno:v1:' + pid, cur;
+        try { cur = JSON.parse(localStorage.getItem(key) || '[]'); } catch (e) { cur = []; }
+        var ids = {}; cur.forEach(function (a) { ids[a.id] = a; });
+        incoming.forEach(function (a) {
+          var o = ids[a.id];
+          if (!o) { cur.push(a); added++; }
+          else if ((a.updated || '') > (o.updated || '')) { cur[cur.indexOf(o)] = a; added++; }
+        });
+        try { localStorage.setItem(key, JSON.stringify(cur)); pagesTouched++; } catch (e) {}
+      });
+      anns = load(); paint();
+      toast(tr('imported', { n: added, p: pagesTouched }));
+    };
+    r.readAsText(f);
+  }
+  function copyMarkdown() {
+    var lines = ['# ' + document.title, '', '_' + tr('mdHead', { d: new Date().toISOString().slice(0, 10) }) + '_', ''], lastSec = null;
+    ordered().forEach(function (a) {
+      var sec = a._orphan ? tr('detachedShort') : (a.section || tr('pageSec'));
+      if (sec !== lastSec) { lines.push('## ' + sec, ''); lastSec = sec; }
+      lines.push('> ' + a.quote.replace(/\s+/g, ' '));
+      if (a.note) lines.push('', a.note);
+      lines.push('');
+    });
+    var md = lines.join('\n');
+    (navigator.clipboard ? navigator.clipboard.writeText(md) : Promise.reject())
+      .then(function () { toast(tr('copied', { n: anns.length })); },
+        function () { download('notes.md', md, 'text/markdown'); });
+  }
+
+  /* ---------------- topbar button ---------------- */
+  var topBtn = null;
+  (function mount() {
+    topBtn = el('button', 'iconbtn kanno-ui kanno-top', { type: 'button', title: tr('top'), 'aria-label': tr('topAria'), 'aria-pressed': 'false' });
+    topBtn.appendChild(icon('pen'));
+    topBtn.appendChild(el('span', 'kanno-badge'));
+    topBtn.addEventListener('click', togglePanel);
+    var tb = document.querySelector('.topbar'), theme = document.getElementById('haise-theme');
+    if (tb && theme) tb.insertBefore(topBtn, theme);
+    else if (tb) tb.appendChild(topBtn);
+    else { topBtn.classList.add('kanno-float'); document.body.appendChild(topBtn); }
+  })();
+
+  /* ---------------- keyboard ---------------- */
+  document.addEventListener('keydown', function (e) {
+    var tag = (e.target.tagName || '').toLowerCase(), typing = tag === 'input' || tag === 'textarea' || e.target.isContentEditable;
+    if (e.altKey && (e.key === 'n' || e.key === 'N') && !e.ctrlKey && !e.metaKey) { e.preventDefault(); togglePanel(); return; }
+    if (typing) return;
+    if (barInfo && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      if (e.key === 'h' || e.key === 'H') { e.preventDefault(); create(barInfo, null, false); return; }
+      if (e.key === 'n' || e.key === 'N') { e.preventDefault(); create(barInfo, null, true); return; }
+      var n = parseInt(e.key, 10);
+      if (n >= 1 && n <= COLORS.length) { e.preventDefault(); create(barInfo, COLORS[n - 1], false); return; }
+    }
+    if ((e.ctrlKey || e.metaKey) && (e.key === 'z' || e.key === 'Z') && undoBuf) {
+      e.preventDefault(); anns.push(undoBuf); undoBuf = null; save(); paint(); toast(tr('restored'));
+      return;
+    }
+    if (e.key === 'Escape') {
+      if (pop) { closePop(); e.stopImmediatePropagation(); }
+      else if (bar) { hideBar(); }
+      else if (panelOpen) togglePanel();
+    }
+  }, true);
+
+  /* another tab edited the same page */
+  window.addEventListener('storage', function (e) {
+    if (e.key === KEY) { anns = load(); closePop(); paint(); }
+  });
+  window.addEventListener('resize', hideBar);
+
+  function start() { paint(); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+
+  window.kaneki = window.kaneki || {};
+  window.kaneki.annotate = { version: VERSION, page: PAGE, list: function () { return clean(anns); }, repaint: paint };
 })();
 </script>
 </body>

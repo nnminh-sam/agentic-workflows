@@ -48,6 +48,14 @@ Build a calm, high-density offline HTML document in **one `<40ms` pass** via `sc
 2. **Report concisely** (output language): absolute `.html` path (plus library hub path, page id, and series position if in a library; mention if a new `<project>/docs` library was created), 1–2 sentence takeaway, section list, counts, any `INFERRED`/`OPEN`/`NOT CONFIRMED` items, and remind the user `⟳` reloads edits in place.
    *(For tiny edits to an existing `.html`, edit inside `DOCUMENT CONTENT START/END` — keeping any `<!-- kaneki-library:nav ... -->` block untouched — then run `check_doc.py` and `library.py sync`.)*
 
+## Highlights & Notes (Shell 4.1.0)
+
+Every page carries a reader tool in two shell blocks, `#haise-annotate-css` and `#haise-annotate-js`; never edit them per document.
+
+- **Use:** select text, pick one of 4 colours (or the note button, `N`); click a highlight to edit its note, recolour or delete it; the pen button in the topbar or `Alt+N` opens the panel (list, filter, copy as Markdown, export / import JSON, hide, clear). Labels follow the page language (`en`/`vi`).
+- **Storage:** this browser's `localStorage`, key `kanno:v1:<page-id>`. The page id is the kaneki-library id (`data-kaneki-page` on the nav block), else the last two path segments, so notes survive rebuilds and moves inside a library. Anchoring is by quote + 32-char context, so small edits keep notes attached; notes whose text is gone show as detached. Tell readers to export to back up or move notes; clearing site data deletes them.
+- **Older pages:** `check_doc.py` warns when the blocks are missing or a hand-injected `kaneki-annotate` block is present; `python3 "SKILL_DIR/scripts/upgrade_shell.py" "<doc>"` adds the blocks and removes the injected copy, keeping existing notes (same key). The library hub page leaves the tool out.
+
 ## Inline Micro-Markdown (Inside Any Text/Cell/Caption String)
 
 - `` `id` `` → `<code>` · `**bold**` · `*italic*` · `==key target==` (blue focus) · `!!defect/trap!!` (red risk)

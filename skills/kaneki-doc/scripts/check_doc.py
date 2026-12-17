@@ -190,6 +190,17 @@ def validate(path: pathlib.Path) -> int:
             errors.append(f"shell block #{ident} missing")
         elif mine.replace("\r\n", "\n") != ref.replace("\r\n", "\n"):
             errors.append(f"shell block #{ident} differs from assets/template.html (never edit the shell per document)")
+    # Highlights & notes (shell 4.1.0+): optional so 4.0.0 docs still pass, exact when present.
+    for kind, ident in (("style", "haise-annotate-css"), ("script", "haise-annotate-js")):
+        mine, ref = shell_block(text, kind, ident), shell_block(tpl, kind, ident)
+        if ref is None:
+            continue
+        if mine is None:
+            warns.append(f"shell block #{ident} missing: no highlights & notes; run scripts/upgrade_shell.py to add them")
+        elif mine.replace("\r\n", "\n") != ref.replace("\r\n", "\n"):
+            errors.append(f"shell block #{ident} differs from assets/template.html (never edit the shell per document)")
+    if "<!-- kaneki-annotate:start" in text or "<!-- kaneki-annotate start" in text:
+        warns.append("legacy injected kaneki-annotate block found: run scripts/upgrade_shell.py to replace it with the shell's")
 
     leftovers = sorted(set(re.findall(r"\{\{[A-Z_]+\}\}", text)))
     if leftovers:
