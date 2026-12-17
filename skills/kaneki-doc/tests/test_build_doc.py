@@ -132,11 +132,50 @@ class BuildDocTest(unittest.TestCase):
         self.assertEqual(rc, 0, log)
         self.assertIn("0 error(s), 0 warning(s)", log)
         html_text = out.read_text(encoding="utf-8")
-        self.assertIn('data-haise-version="4.0.0"', html_text)
+        self.assertIn('data-haise-version="4.1.0"', html_text)
+        self.assertEqual(html_text.count('<style id="haise-annotate-css">'), 1)
+        self.assertEqual(html_text.count('<script id="haise-annotate-js">'), 1)
         self.assertIn('class="pin-summary"', html_text)
         self.assertIn('data-gist="ins_qty skipped on 801"', html_text)
         self.assertEqual(html_text.count('<figure class="fig">'), 6)
         self.assertEqual(html_text.count("<svg "), 9)  # 3 topbar icons + 6 charts
+
+    def test_upgrade_shell_adds_highlights_and_drops_injected_copy(self):
+        import re
+        import subprocess
+        out = self.dir / "old.html"
+        rc, log = run_build(self.sample_spec(), "--out", str(out), "--no-lib")
+        self.assertEqual(rc, 0, log)
+        text = out.read_text(encoding="utf-8")
+        # turn it into a 4.0.0 doc that carries a hand-injected annotate block
+        text = re.sub(r'<style id="haise-annotate-css">.*?</style>\n<script id="haise-annotate-js">.*?</script>\n',
+                      "", text, flags=re.S)
+        text = text.replace('data-haise-version="4.1.0"', 'data-haise-version="4.0.0"')
+        legacy = ('<!-- kaneki-annotate:start v1.0.0 (generated) -->\n<style id="kanno-css">x{}</style>\n'
+                  '<script id="kanno-js">var x;</script>\n<!-- kaneki-annotate:end -->\n')
+        text = text.replace("</body>", legacy + "</body>")
+        out.write_text(text, encoding="utf-8")
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
+            C.validate(out)
+        self.assertIn("haise-annotate-js missing", buf.getvalue())
+        self.assertIn("legacy injected kaneki-annotate block", buf.getvalue())
+
+        r = subprocess.run([sys.executable, str(SKILL / "scripts" / "upgrade_shell.py"), str(out)],
+                           capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("4.0.0 -> 4.1.0", r.stdout)
+        text = out.read_text(encoding="utf-8")
+        self.assertNotIn("kaneki-annotate:start", text)
+        self.assertEqual(text.count('<script id="haise-annotate-js">'), 1)
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
+            C.validate(out)
+        self.assertIn("0 error(s), 0 warning(s)", buf.getvalue())
+        # running it again changes nothing
+        subprocess.run([sys.executable, str(SKILL / "scripts" / "upgrade_shell.py"), str(out)],
+                       capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(out.read_text(encoding="utf-8"), text)
 
     def test_density_and_hex_warnings_caught_by_check_doc(self):
         spec = self.sample_spec()

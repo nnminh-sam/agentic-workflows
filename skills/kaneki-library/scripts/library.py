@@ -310,7 +310,9 @@ def nav_block(root: Path, lib: dict, page: dict) -> str:
     if page.get("status") == "draft":
         parts.append(f'<span style="border:1px solid var(--warn);color:var(--warn);border-radius:999px;'
                      f'padding:0 .5em;font-size:.9em">{esc(L["draft"])}</span>')
-    nav = ('<nav class="klib-nav" aria-label="Library" style="display:flex;flex-wrap:wrap;gap:.3rem 1.1rem;'
+    # data-kaneki-page: stable page id; the kaneki-doc shell keys highlights & notes on it
+    nav = (f'<nav class="klib-nav" aria-label="Library" data-kaneki-page="{esc(page["id"])}" '
+           'style="display:flex;flex-wrap:wrap;gap:.3rem 1.1rem;'
            'align-items:baseline;font-size:.86em;color:var(--muted);border-bottom:1px solid var(--line);'
            'padding:0 0 .6rem;margin:0 0 1.1rem">' + "\n".join(parts) + "</nav>")
     banner = ""
@@ -445,6 +447,9 @@ def render_index(root: Path, lib: dict, day: str) -> str:
     chips_meta = (f'<li><b>{esc(L["pages"])}</b>{len(active)}</li>\n'
                   f'    <li><b>{esc(L["reading"])}</b>{esc(L["minutes"].format(n=total_min))}</li>')
     text = read(TEMPLATE)
+    # the hub is a listing, not a reading page: leave out the shell's highlights & notes
+    text = re.sub(r'<style id="haise-annotate-css">.*?</style>\n?|<script id="haise-annotate-js">.*?</script>\n?',
+                  "", text, flags=re.S)
     text = re.sub(r"<!-- add only the chips.*?-->", chips_meta, text, count=1, flags=re.S)
     text = re.sub(r"<!-- The outline is chosen per document.*?-->\n", "", text, count=1, flags=re.S)
     fills = {"LANG": lib.get("lang", "en"), "TITLE": esc(lib.get("name", "Library")), "DATE": day,
