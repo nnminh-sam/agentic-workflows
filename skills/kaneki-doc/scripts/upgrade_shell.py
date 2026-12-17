@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Move an existing kaneki doc onto the current shell (assets/template.html).
 
-Replaces only the shell blocks (#haise-shell-css, #haise-shell-js), the
+Replaces only the shell blocks (#haise-shell-css, #haise-shell-js, and the
+highlights & notes blocks #haise-annotate-css, #haise-annotate-js, which it
+adds when missing and which replace any hand-injected kaneki-annotate block), the
 data-haise-version attribute and the topbar/sidebar markup between <body> and
 <main>. The document content between the DOCUMENT CONTENT markers, the title
 and the language are kept as they are.
@@ -17,6 +19,9 @@ import sys
 
 HERE = pathlib.Path(__file__).resolve().parent
 TEMPLATE = HERE.parent / "assets" / "template.html"
+# kaneki-annotate blocks injected by hand before the shell carried highlights (v0.1 and v1 injectors)
+LEGACY_ANNOTATE = re.compile(r"\n?<!-- kaneki-annotate:start.*?<!-- kaneki-annotate:end -->\n?"
+                             r"|\n?<!-- kaneki-annotate start -->.*?<!-- kaneki-annotate end -->\n?", re.S)
 
 
 def block(text, kind, ident):
@@ -40,6 +45,20 @@ def main() -> int:
             print(f"ERROR: shell block #{ident} missing", file=sys.stderr)
             return 1
         text = text[:mine.start()] + ref.group(0) + text[mine.end():]
+
+    # highlights & notes (4.1.0+): drop any injected copy, then add or refresh the shell blocks
+    text = LEGACY_ANNOTATE.sub("\n", text)
+    for kind, ident in (("style", "haise-annotate-css"), ("script", "haise-annotate-js")):
+        text = re.sub(rf'\n?<{kind} id="{ident}">.*?</{kind}>\n?', "\n", text, flags=re.S)
+    extra = "".join(block(tpl, kind, ident).group(0) + "\n"
+                    for kind, ident in (("style", "haise-annotate-css"), ("script", "haise-annotate-js"))
+                    if block(tpl, kind, ident))
+    if extra:
+        cut = text.lower().rfind("</body>")
+        if cut < 0:
+            print("ERROR: no </body>", file=sys.stderr)
+            return 1
+        text = text[:cut].rstrip("\n") + "\n" + extra + text[cut:]
 
     old = re.search(r'data-haise-version="([^"]*)"', text)
     new = re.search(r'data-haise-version="([^"]*)"', tpl).group(1)

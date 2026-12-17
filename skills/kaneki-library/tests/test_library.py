@@ -64,6 +64,7 @@ class LibraryTest(unittest.TestCase):
     def test_init_creates_registry_and_hub(self):
         self.assertEqual(self.reg()["schema"], L.SCHEMA)
         self.assertIn("No pages yet", (self.root / "index.html").read_text(encoding="utf-8"))
+        self.assertNotIn("haise-annotate", (self.root / "index.html").read_text(encoding="utf-8"))  # listing only
         code, _ = run("init", str(self.root), "--name", "again")
         self.assertEqual(code, 2)
 
@@ -94,6 +95,7 @@ class LibraryTest(unittest.TestCase):
         run("add", str(f), "--kind", "eng", "--summary", "s")
         after = f.read_text(encoding="utf-8")
         self.assertIn("kaneki-library:nav start", after)
+        self.assertIn('data-kaneki-page="a"', after)  # highlights & notes key on the library id
         res = subprocess.run([sys.executable, str(DOC / "scripts" / "check_doc.py"), str(f)],
                              capture_output=True, text=True)
         self.assertEqual(res.returncode, 0, res.stdout)
