@@ -1,0 +1,48 @@
+{
+  "checks": {
+    "suites": [
+      {
+        "name": "harness/learning-kit",
+        "match": ["harness/learning-kit/**"],
+        "dir": "harness/learning-kit",
+        "test": "python3 -m unittest discover -s tests"
+      },
+      {
+        "name": "plugins/my-git",
+        "match": ["plugins/my-git/**"],
+        "dir": "plugins/my-git/tests",
+        "test": "python3 -m unittest"
+      },
+      {
+        "name": "hooks/notify-hook",
+        "match": ["hooks/notify-hook/**"],
+        "dir": "hooks/notify-hook",
+        "test": "python3 -m unittest discover -s tests"
+      },
+      {
+        "name": "skills/kaneki-doc",
+        "match": ["skills/kaneki-doc/**"],
+        "dir": "skills/kaneki-doc",
+        "test": "python3 -m unittest discover -s tests"
+      },
+      {
+        "name": "skills/kaneki-library",
+        "match": ["skills/kaneki-library/**"],
+        "dir": "skills/kaneki-library",
+        "test": "python3 -m unittest discover -s tests"
+      },
+      {
+        "name": "skills/kaneki-research",
+        "match": ["skills/kaneki-research/**"],
+        "dir": "skills/kaneki-research",
+        "test": "python3 -m unittest discover -s tests"
+      },
+      {
+        "name": "harness/kaneki-harness/app",
+        "match": ["harness/kaneki-harness/app/**"],
+        "dir": "harness/kaneki-harness/app",
+        "lint": "python3 design-system/build_tokens.py --check"
+      }
+    ]
+  }
+}

@@ -16,16 +16,26 @@ from gitguard import contracts as contracts_mod  # noqa: E402
 from gitguard.engine import dialect_for, evaluate  # noqa: E402
 
 
+def _extract_command(payload: dict) -> tuple[str, str] | None:
+    tool = payload.get("tool_name", "")
+    ti = payload.get("tool_input") or {}
+    if tool in ("Bash", "PowerShell"):
+        return tool, ti.get("command", "")
+    if tool == "run_command":
+        return "Bash", (ti.get("CommandLine") or ti.get("command") or "")
+    return None
+
+
 def decide(payload: dict, contracts=None, **kw) -> dict | None:
     """Return the hook output object, or None to let the command through untouched."""
-    tool = payload.get("tool_name", "")
-    if tool not in ("Bash", "PowerShell"):
+    extracted = _extract_command(payload)
+    if extracted is None:
         return None
-    command = (payload.get("tool_input") or {}).get("command", "")
+    dialect_tool, command = extracted
     cwd = payload.get("cwd") or os.getcwd()
     if contracts is None:
         contracts = contracts_mod.load()
-    verdict = evaluate(command, dialect_for(tool), cwd, contracts, **kw)
+    verdict = evaluate(command, dialect_for(dialect_tool), cwd, contracts, **kw)
     decision = verdict.decision
     if decision == "allow":
         return None

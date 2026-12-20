@@ -1,7 +1,7 @@
 {
   "name": "my-git",
-  "version": "2.4.0",
-  "description": "Customized git workflow for Claude: the git-guard hooks (git identity, Conventional Commits without AI co-authors, safe gh usage, main + develop/base branching model with PR-only protected branches) plus /my-git:commit, /my-git:push, /my-git:pr and /my-git:graph skills and a reusable repo template (PR template, git hooks, GitHub ruleset). Works with a pinned SSH key or, for a single GitHub account, with HTTPS through the gh credential helper.",
+  "version": "2.5.0",
+  "description": "Customized git workflow: git-guard hooks (identity, Conventional Commits without AI co-authors, safe gh usage, main + develop/base branching model) plus scripted two-phase /my-git:ship (commit + SHA-cached checks + push + PR in 3 calls), /my-git:commit, /my-git:push, /my-git:pr, and /my-git:graph.",
   "author": {
     "name": "MINHNN4"
   },
