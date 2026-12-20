@@ -16,7 +16,6 @@ installer (nothing machine-specific is committed).
 | [`skills/kaneki-library`](skills/kaneki-library/SKILL.md) | Skill: organizes kaneki pages into a library (registry, generated hub page, series with prev/next, superseded banners, link-safe moves, checks); the other kaneki skills file their pages through it | copy to `~/.claude/skills/` together with the other `kaneki-*` skills | `python -m unittest discover -s tests -v` |
 | [`skills/kaneki-research`](skills/kaneki-research/SKILL.md) | Skill: research with a team of agents (Sonnet researchers with web search, independent Opus reviewers, an Opus writer); a script enforces the evidence rules, so every unconfirmed point is labelled NOT CONFIRMED and the page fails its check otherwise; claims are kept in the library's `kb/` so later research can supersede them | copy to `~/.claude/skills/` together with the other `kaneki-*` skills | `python -m unittest discover -s tests -v` |
 | [`harness/kaneki-harness/app`](harness/kaneki-harness/app/doc/build-plan/00-build-plan.md) | Kaneki desktop app: build plan and design system (not built yet) | | `python design-system/build_tokens.py --check` |
-| `archives/` | Retired work kept for reference | | |
 
 Run each test command from inside its folder.
 
