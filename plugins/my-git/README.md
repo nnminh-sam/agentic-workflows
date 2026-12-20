@@ -4,9 +4,10 @@ A Claude Code plugin with a customized git workflow:
 
 - **git-guard hooks** check every `Bash` / `PowerShell` command Claude runs against JSON contracts (identity, Conventional Commits, safe `gh` usage).
 - **Skills**:
-  - `/my-git:commit [repo-path] [hint]`: stage and commit as the profile's identity with a validated Conventional Commits message.
-  - `/my-git:push [repo-path] [--commit [hint]] [--upstream]`: push with the profile's credential after an explicit confirmation; never force-pushes.
-  - `/my-git:pr [repo-path] [--release] [--draft] [hint]`: run unit tests + lint locally, then open a PR from the current work branch into `develop/base` (or, with `--release`, from `develop/base` into `main`) with a Summary / Detailed changes / Explanation / Test results body.
+  - `/my-git:ship [repo-path] [--commit-only | --no-pr | --release] [--draft] [hint]`: unified 3-call scripted pipeline (`ship.py inspect` → `ship.py plan` → confirm → `ship.py apply <plan-id>`) with SHA-cached local checks (`<git-common-dir>/mygit/checks/`).
+  - `/my-git:commit [repo-path] [hint]`: stage and commit as the profile's identity (`ship.py --commit-only`) after plan confirmation.
+  - `/my-git:push [repo-path] [--commit [hint]] [--upstream]`: push with the profile's credential (`ship.py --no-pr`) after plan confirmation; never force-pushes.
+  - `/my-git:pr [repo-path] [--release] [--draft] [hint]`: run or reuse SHA-bound unit tests + lint locally, then open a PR into `develop/base` (or `main` with `--release`).
   - `/my-git:graph [workspace] [--all] [--fetch] [--text] [--json]`: opens a browser page mapping the whole workspace: every repo (also ones outside the folder, from `sdlc.profile.json`), every checkout (base clone + worktrees) and the branch it holds, each local branch ahead/behind its remote and its base (staging, production, or a nested parent), and a commit graph. See [Workspace graph](#workspace-graph).
   - `git-guard`: how agents react to a block, set up the profile, and view or customize rules.
 
@@ -290,6 +291,11 @@ python3 <root>/scripts/render_rules.py --open
 ## Tools and tests
 
 ```sh
+python3 <root>/scripts/ship.py inspect [workspace-or-repo] --json
+python3 <root>/scripts/ship.py plan --repo <repo> --all -m "feat(api): add retry" --explanation "..."
+python3 <root>/scripts/ship.py apply <plan-id>
+python3 <root>/scripts/check_repo.py [repo] --json               # run or reuse SHA-cached checks (.mygit.json)
+python3 <root>/install.py --agy                                  # sync plugin + skills to ~/.gemini/config/plugins/my-git
 python3 <root>/scripts/check_message.py "feat(api): add retry"   # also: --title, --file (commit-msg hook)
 python3 <root>/scripts/check_pr.py --title "feat: x" --body-file pr.md --base develop/base --head develop/feat/x
 python3 <root>/scripts/setup_repo.py render-ruleset              # the ruleset JSON for the current contract
