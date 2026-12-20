@@ -37,7 +37,9 @@ def ranked(repo: str, head: str, c, git=_git) -> list[tuple[str, int]]:
         head_ref = head
     names = [staging]
     if branching.nested(c):
-        _, out = git(repo, "for-each-ref", "--format=%(refname)", f"refs/remotes/{remote}/")
+        staging_remote = f"refs/remotes/{remote}/{staging}"
+        no_merged = [f"--no-merged={staging_remote}"] if git(repo, "rev-parse", "--verify", "-q", staging_remote)[0] == 0 else []
+        _, out = git(repo, "for-each-ref", "--format=%(refname)", *no_merged, f"refs/remotes/{remote}/")
         for ref in out.split():
             name = branching.local_name(ref, remote)
             if name != head and name not in names and branching.is_work_branch(name, c):
@@ -48,9 +50,17 @@ def ranked(repo: str, head: str, c, git=_git) -> list[tuple[str, int]]:
         if code != 0 or not mb.strip():
             continue
         code, n = git(repo, "rev-list", "--count", f"{mb.strip()}..{head_ref}")
-        # 0 means the candidate already contains every head commit: a child (or a copy) of the head, not its base.
-        if code == 0 and n.strip().isdigit() and int(n.strip()) > 0:
-            out_list.append((name, int(n.strip())))
+        if code != 0 or not n.strip().isdigit():
+            continue
+        ahead = int(n.strip())
+        if ahead > 0:
+            out_list.append((name, ahead))
+        else:
+            # ahead == 0 means `candidate` contains all of `head`: exclude children strictly ahead of `head`,
+            # but keep an exact-commit match (a brand-new branch created on `candidate` before its first commit).
+            c_rev, behind = git(repo, "rev-list", "--count", f"{head_ref}..refs/remotes/{remote}/{name}")
+            if c_rev == 0 and behind.strip() == "0":
+                out_list.append((name, 0))
     # Closest first; on equal distance staging comes first so a fresh branch off staging is never mistaken for a child.
     out_list.sort(key=lambda t: (t[1], t[0] != staging))
     return out_list
